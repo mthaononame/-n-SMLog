@@ -1,0 +1,47 @@
+﻿ma,doc_duoc,loi,nut_lap_ke_hoach,thong_bao,sap,ket_qua
+Q01,True,0,True,,,ĐẠT
+Q02,True,0,True,,,ĐẠT
+Q03,True,0,True,,,ĐẠT
+Q04,True,0,True,,,ĐẠT
+Q05,True,0,True,,,ĐẠT
+Q06,True,0,True,,,ĐẠT
+B01,True,0,True,,,ĐẠT
+B02,True,0,True,,,ĐẠT
+B03,True,0,True,,,ĐẠT
+B04,True,0,True,,,ĐẠT
+B05,True,0,True,,,ĐẠT
+B06,True,0,True,,,ĐẠT
+B07,True,0,True,,,ĐẠT
+B08,True,0,True,,,ĐẠT
+B09,True,0,True,,,ĐẠT
+B10,True,0,True,,,ĐẠT
+B11,True,0,True,,,ĐẠT
+B12,True,0,True,,,ĐẠT
+B13,True,0,True,,,ĐẠT
+E01,False,,False,critical: Không đọc được dữ liệu:,,ĐẠT
+E02,True,1,False,,,ĐẠT
+E03,True,1,False,,,ĐẠT
+E04,True,1,False,,,ĐẠT
+E05,True,1,False,,,ĐẠT
+E06,True,1,False,,,ĐẠT
+E07,True,1,False,,,ĐẠT
+E08,False,,False,critical: Không đọc được dữ liệu:,,ĐẠT
+E09,False,,False,critical: Không đọc được dữ liệu:,,ĐẠT
+E10,True,1,False,,,ĐẠT
+E11,False,,False,critical: Không đọc được dữ liệu:,,ĐẠT
+E12,False,,False,critical: Không đọc được dữ liệu:,,ĐẠT
+E13,True,1,False,,,ĐẠT
+E14,True,1,False,,,ĐẠT
+E15,True,0,True,hoi: Không đọc được dữ liệu:,,ĐẠT
+E16,True,0,True,hoi: Không đọc được dữ liệu:,,ĐẠT
+E17,True,0,True,,,ĐẠT
+E18,True,0,True,,,ĐẠT
+N1,True,0,True,,,ĐẠT
+N2,True,0,True,,,ĐẠT
+N3,True,0,True,,,ĐẠT
+N4,True,0,True,,,ĐẠT
+N5,True,0,True,,,ĐẠT
+N3H,True,0,True,,,ĐẠT
+N4M,True,0,True,,,ĐẠT
+N5G,True,0,True,,,ĐẠT
+TOAST,,,,40 thông báo liên tiếp,,ĐẠT

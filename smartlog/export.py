@@ -1,0 +1,176 @@
+# -*- coding: utf-8 -*-
+"""Xuất kết quả: CSV theo hợp đồng dữ liệu (đọc được bằng công cụ kiểm tra của TV5), Excel, bản đồ HTML.
+Chạy công cụ kiem_tra_ket_qua.py của TV5 trên chính các tệp vừa xuất."""
+from __future__ import annotations
+
+import contextlib
+import io
+import sys
+from datetime import datetime
+from pathlib import Path
+from typing import Dict, List, Optional
+
+import pandas as pd
+
+from .evaluate import KPI_LABELS, kpis, verify, vn
+from .models import Dataset, fmt_hhmm
+from .solution import END_LABEL, START_LABEL, Solution
+
+ROUTE_COLS = ["ma_xe", "kho_xuat_phat", "thu_tu_diem", "ma_diem", "loai_diem", "ten_diem", "gio_den",
+              "bat_dau_do", "do_xong", "cho_phut", "han_giao", "khoi_luong_kg", "the_tich_m3", "km_tu_diem_truoc"]
+
+
+def routes_df(ds: Dataset, sol: Solution) -> pd.DataFrame:
+    om = ds.order_map
+    rows = []
+    for r in sol.routes:
+        for s in r.stops:
+            name = ds.depots[s.loc].name if s.loc in ds.depots else om[s.loc].name
+            depot_row = s.kind in (START_LABEL, END_LABEL)
+            rows.append({
+                "ma_xe": r.vehicle, "kho_xuat_phat": r.depot, "thu_tu_diem": s.seq, "ma_diem": s.loc,
+                "loai_diem": s.kind, "ten_diem": name,
+                "gio_den": "" if s.kind == START_LABEL else fmt_hhmm(s.arrive),
+                "bat_dau_do": fmt_hhmm(s.start), "do_xong": fmt_hhmm(s.finish),
+                "cho_phut": int(round(s.wait)), "han_giao": "" if depot_row else s.window,
+                "khoi_luong_kg": round(s.kg, 2), "the_tich_m3": round(s.m3, 3),
+                "km_tu_diem_truoc": round(s.km_from_prev, 3)})
+    return pd.DataFrame(rows, columns=ROUTE_COLS)
+
+
+def unassigned_df(ds: Dataset, sol: Solution) -> pd.DataFrame:
+    om = ds.order_map
+    rows = [{"ma_don": o, "ten_khach_hang": om[o].name if o in om else "", "khoi_luong_kg": om[o].kg if o in om else "",
+             "the_tich_m3": om[o].m3 if o in om else "", "kho_phuc_vu": ";".join(om[o].allowed) if o in om else "",
+             "trang_thai": "UNDELIVERABLE", "ly_do": why} for o, why in sol.unassigned]
+    return pd.DataFrame(rows, columns=["ma_don", "ten_khach_hang", "khoi_luong_kg", "the_tich_m3", "kho_phuc_vu",
+                                       "trang_thai", "ly_do"])
+
+
+def vehicles_summary_df(ds: Dataset, sol: Solution) -> pd.DataFrame:
+    rows = []
+    used = {r.vehicle: r for r in sol.routes}
+    for v in ds.vehicles:
+        r = used.get(v.id)
+        if r is None:
+            rows.append({"ma_xe": v.id, "kho": v.depot, "su_dung": "Không", "so_don": 0, "khoi_luong_kg": 0,
+                         "su_dung_tai_trong_%": 0, "the_tich_m3": 0, "su_dung_the_tich_%": 0, "quang_duong_km": 0,
+                         "roi_kho": "", "ve_kho": "", "thoi_gian_cho_phut": 0, "chi_phi_vnd": 0, "don_tre": ""})
+            continue
+        rows.append({"ma_xe": v.id, "kho": v.depot, "su_dung": "Có", "so_don": len(r.orders),
+                     "khoi_luong_kg": round(r.load_kg, 1), "su_dung_tai_trong_%": round(r.load_kg / v.cap_kg * 100, 2),
+                     "the_tich_m3": round(r.load_m3, 2), "su_dung_the_tich_%": round(r.load_m3 / v.cap_m3 * 100, 2),
+                     "quang_duong_km": round(r.km, 2), "roi_kho": fmt_hhmm(r.depart), "ve_kho": fmt_hhmm(r.back),
+                     "thoi_gian_cho_phut": int(round(r.wait)), "chi_phi_vnd": round(r.cost),
+                     "don_tre": ", ".join(r.late_orders)})
+    return pd.DataFrame(rows)
+
+
+def kpi_df(ds: Dataset, sols: List[Solution]) -> pd.DataFrame:
+    data = {s.method: kpis(ds, s) for s in sols}
+    rows = []
+    for key, label, fmt in KPI_LABELS:
+        row = {"chi_so": label}
+        for m, k in data.items():
+            row[m] = vn(k[key], fmt)
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def verify_df(ds: Dataset, sol: Solution) -> pd.DataFrame:
+    return pd.DataFrame([{"ket_qua": "ĐẠT" if c.ok else "KHÔNG ĐẠT", "ma": c.code, "noi_dung": c.message}
+                         for c in verify(ds, sol)])
+
+
+def safe_name(s: str) -> str:
+    return "".join(ch if ch.isalnum() else "_" for ch in s).strip("_").lower() or "ket_qua"
+
+
+def export_all(ds: Dataset, sols: List[Solution], folder, map_html: Optional[str] = None,
+               validation_issues=None, matrix=None) -> Dict[str, Path]:
+    """Ghi toàn bộ kết quả ra một thư mục. Trả về danh sách tệp đã ghi."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    files: Dict[str, Path] = {}
+    for s in sols:
+        tag = safe_name(s.method.split("(")[0])
+        p = folder / f"tuyen_{tag}.csv"
+        routes_df(ds, s).to_csv(p, index=False, encoding="utf-8-sig")
+        files[f"Tuyến - {s.method}"] = p
+        p = folder / f"don_chua_phuc_vu_{tag}.csv"
+        unassigned_df(ds, s).to_csv(p, index=False, encoding="utf-8-sig")
+        files[f"Đơn chưa phục vụ - {s.method}"] = p
+    p = folder / "kpi_so_sanh.csv"
+    kpi_df(ds, sols).to_csv(p, index=False, encoding="utf-8-sig")
+    files["KPI"] = p
+
+    xlsx = folder / "ket_qua_smart_logistics.xlsx"
+    with pd.ExcelWriter(xlsx, engine="openpyxl") as xw:
+        info = pd.DataFrame([
+            ["Bộ dữ liệu", ds.name], ["Thư mục", str(ds.folder)],
+            ["Nguồn ma trận", matrix.source_label if matrix is not None else ""],
+            ["Thời điểm xuất", datetime.now().strftime("%d/%m/%Y %H:%M")],
+            ["Ghi chú", "Chi phí là giả định thử nghiệm; ma trận ước lượng không phải dữ liệu đường thực."],
+        ], columns=["Mục", "Giá trị"])
+        info.to_excel(xw, sheet_name="Thong_tin", index=False)
+        kpi_df(ds, sols).to_excel(xw, sheet_name="KPI", index=False)
+        for s in sols:
+            tag = safe_name(s.method.split("(")[0])[:12]
+            routes_df(ds, s).to_excel(xw, sheet_name=f"Tuyen_{tag}"[:31], index=False)
+            vehicles_summary_df(ds, s).to_excel(xw, sheet_name=f"Xe_{tag}"[:31], index=False)
+            unassigned_df(ds, s).to_excel(xw, sheet_name=f"ChuaPV_{tag}"[:31], index=False)
+            verify_df(ds, s).to_excel(xw, sheet_name=f"KiemTra_{tag}"[:31], index=False)
+        if validation_issues is not None:
+            pd.DataFrame([vars(i) for i in validation_issues]).to_excel(xw, sheet_name="Kiem_tra_du_lieu", index=False)
+    files["Excel"] = xlsx
+    _autofit(xlsx)
+
+    if map_html:
+        p = folder / "ban_do_tuyen.html"
+        p.write_text(map_html, encoding="utf-8")
+        files["Bản đồ"] = p
+    return files
+
+
+def _autofit(xlsx: Path):
+    try:
+        from openpyxl import load_workbook
+        from openpyxl.styles import Font
+        wb = load_workbook(xlsx)
+        for ws in wb.worksheets:
+            for cell in ws[1]:
+                cell.font = Font(bold=True)
+            for col in ws.columns:
+                width = max(len(str(c.value)) if c.value is not None else 0 for c in col)
+                ws.column_dimensions[col[0].column_letter].width = min(60, max(10, width + 2))
+            ws.freeze_panes = "A2"
+        wb.save(xlsx)
+    except Exception:
+        pass
+
+
+def run_tv5_checker(ds: Dataset, sol: Solution, workdir) -> str:
+    """Chạy công cụ kiem_tra_ket_qua.py của TV5 (nguyên bản) trên tệp tuyến và đơn chưa phục vụ vừa xuất."""
+    import kiem_tra_ket_qua as tv5   # smartlog/vendor
+    workdir = Path(workdir)
+    workdir.mkdir(parents=True, exist_ok=True)
+    routes = workdir / "tuyen_tv5.csv"
+    un = workdir / "don_chua_phuc_vu_tv5.csv"
+    routes_df(ds, sol).to_csv(routes, index=False, encoding="utf-8-sig")
+    unassigned_df(ds, sol).to_csv(un, index=False, encoding="utf-8-sig")
+    argv = ["kiem_tra_ket_qua.py", "--routes", str(routes), "--orders", str(Path(ds.folder) / "orders.csv"),
+            "--vehicles", str(Path(ds.folder) / "vehicles.csv")]
+    if sol.unassigned:
+        argv += ["--unassigned", str(un)]
+    buf = io.StringIO()
+    old = sys.argv
+    try:
+        sys.argv = argv
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            try:
+                code = tv5.main()
+            except SystemExit as exc:
+                code = exc.code
+    finally:
+        sys.argv = old
+    return buf.getvalue() + f"\n(Mã thoát: {code})"

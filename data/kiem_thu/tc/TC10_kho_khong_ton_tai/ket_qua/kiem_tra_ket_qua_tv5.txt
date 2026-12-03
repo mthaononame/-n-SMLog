@@ -1,0 +1,18 @@
+[DAT] Khong co don bi giao lap
+[KHONG PHUC VU - CO LY DO] D01: Dữ liệu: kho phục vụ K99 không tồn tại trong depots.csv
+[DAT] Khong bo sot don (da doi chieu routes va unassigned)
+[DAT] V01: quay ve dung kho K01
+[DAT] V01: xuat phat dung kho quan ly K01
+[INFO] V01: 1226.70 kg; 4.03 m3
+[DAT] V01: ve kho truoc gio ket thuc ca
+[DAT] V02: quay ve dung kho K01
+[DAT] V02: xuat phat dung kho quan ly K01
+[INFO] V02: 1964.70 kg; 6.87 m3
+[DAT] V02: ve kho truoc gio ket thuc ca
+
+===== TONG KET =====
+So xe: 2 | So luot giao: 9 | Don khong phuc vu: 1
+So loi: 0 | Can kiem tra them: 0
+KET LUAN: DAT
+
+(Mã thoát: 0)

@@ -1,0 +1,27 @@
+[DAT] Khong co don bi giao lap
+[KHONG PHUC VU - CO LY DO] D05: Thiếu năng lực đội xe: tổng khối lượng 12.000,0 kg > tổng tải trọng 10.000 kg
+[KHONG PHUC VU - CO LY DO] D09: Thiếu năng lực đội xe: tổng khối lượng 12.000,0 kg > tổng tải trọng 10.000 kg
+[DAT] Khong bo sot don (da doi chieu routes va unassigned)
+[DAT] V01: quay ve dung kho K01
+[DAT] V01: xuat phat dung kho quan ly K01
+[INFO] V01: 2400.00 kg; 2.60 m3
+[DAT] V01: ve kho truoc gio ket thuc ca
+[DAT] V02: quay ve dung kho K01
+[DAT] V02: xuat phat dung kho quan ly K01
+[INFO] V02: 2400.00 kg; 1.35 m3
+[DAT] V02: ve kho truoc gio ket thuc ca
+[DAT] V03: quay ve dung kho K02
+[DAT] V03: xuat phat dung kho quan ly K02
+[INFO] V03: 2400.00 kg; 2.98 m3
+[DAT] V03: ve kho truoc gio ket thuc ca
+[DAT] V04: quay ve dung kho K02
+[DAT] V04: xuat phat dung kho quan ly K02
+[INFO] V04: 2400.00 kg; 2.54 m3
+[DAT] V04: ve kho truoc gio ket thuc ca
+
+===== TONG KET =====
+So xe: 4 | So luot giao: 8 | Don khong phuc vu: 2
+So loi: 0 | Can kiem tra them: 0
+KET LUAN: DAT
+
+(Mã thoát: 0)

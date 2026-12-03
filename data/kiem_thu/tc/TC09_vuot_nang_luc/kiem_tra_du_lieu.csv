@@ -1,0 +1,2 @@
+﻿kich_ban,muc_do,file,dong,cot,ma_loi,noi_dung
+TC09_vuot_nang_luc,WARNING,orders.csv,,khoi_luong_kg,W_FEAS_FLEET_WEIGHT,10 đơn chỉ phục vụ được bởi toàn bộ đội xe có tổng 12000.0 kg > tổng tải trọng 10000 kg (một chuyến/xe) -> không thể giao hết nếu mỗi xe chỉ chạy một chuyến

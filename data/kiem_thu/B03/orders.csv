@@ -1,0 +1,11 @@
+﻿ma_don,ten_khach_hang,dia_chi,vi_do,kinh_do,khoi_luong_kg,the_tich_m3,thoi_gian_phuc_vu_phut,gio_bat_dau,gio_ket_thuc,kho_phuc_vu
+D001,Căn hộ 01 - chung cư giả lập,"Tòa nhà giả lập, Bình Thạnh",10.7905,106.718,103.0,0.59,10,08:00,17:00,K02
+D002,Căn hộ 02 - chung cư giả lập,"Tòa nhà giả lập, Bình Thạnh",10.7905,106.718,713.8,2.12,28,08:00,17:00,K01
+D003,Căn hộ 03 - chung cư giả lập,"Tòa nhà giả lập, Bình Thạnh",10.7905,106.718,89.8,0.32,10,08:00,17:00,K01;K02
+D004,Căn hộ 04 - chung cư giả lập,"Tòa nhà giả lập, Bình Thạnh",10.7905,106.718,78.8,1.47,9,08:00,17:00,K01
+D005,Căn hộ 05 - chung cư giả lập,"Tòa nhà giả lập, Bình Thạnh",10.7905,106.718,850.1,2.37,33,08:00,17:00,K02
+D006,Căn hộ 06 - chung cư giả lập,"Tòa nhà giả lập, Bình Thạnh",10.7905,106.718,203.5,0.76,17,08:00,17:00,K01;K02
+D007,Cửa hàng điện máy Quận 10 #007,"Quận 10, TP. Hồ Chí Minh (điểm giả lập)",10.778334,106.673999,511.1,1.28,19,11:30,13:30,K01;K02
+D008,Nhà thuốc Tân Phú #008,"Tân Phú, TP. Hồ Chí Minh (điểm giả lập)",10.787259,106.628262,144.5,0.6,11,07:00,18:00,K01;K02
+D009,Shop thời trang Bình Thạnh #009,"Bình Thạnh, TP. Hồ Chí Minh (điểm giả lập)",10.810927,106.713679,41.4,0.8,11,07:00,11:00,K01
+D010,Siêu thị mini Quận 10 #010,"Quận 10, TP. Hồ Chí Minh (điểm giả lập)",10.768006,106.650274,84.5,0.36,13,07:00,11:00,K01;K02

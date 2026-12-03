@@ -1,0 +1,34 @@
+﻿dat,ma,noi_dung
+Đạt,BR07_LAP,Không có đơn bị giao lặp
+Đạt,BR07_HAI_TRANG_THAI,Không có đơn vừa được giao vừa nằm trong danh sách chưa phục vụ
+Đạt,BR07_BO_SOT,Không bỏ sót đơn (mọi đơn được giao hoặc có lý do chưa phục vụ)
+Đạt,MA_LA,Không có mã đơn lạ
+Đạt,LY_DO,Mọi đơn chưa phục vụ đều có lý do
+Đạt,BR04,V01: xuất phát và quay về kho quản lý K01
+Đạt,BR02,"V01: tải 2,400.0/2,500 kg"
+Đạt,BR03,V01: thể tích 2.60/15 m³
+Đạt,BR01,V01: mọi đơn thuộc kho được phép
+Đạt,BR05_SOM,V01: không bắt đầu dỡ trước giờ mở khung
+Đạt,BR05_TRE,V01: mọi đơn dỡ xong trước hạn chót
+Đạt,BR06,"V01: về kho lúc 12:26, hết ca 19:00"
+Đạt,BR04,V02: xuất phát và quay về kho quản lý K01
+Đạt,BR02,"V02: tải 2,400.0/2,500 kg"
+Đạt,BR03,V02: thể tích 1.35/15 m³
+Đạt,BR01,V02: mọi đơn thuộc kho được phép
+Đạt,BR05_SOM,V02: không bắt đầu dỡ trước giờ mở khung
+Đạt,BR05_TRE,V02: mọi đơn dỡ xong trước hạn chót
+Đạt,BR06,"V02: về kho lúc 10:45, hết ca 19:00"
+Đạt,BR04,V03: xuất phát và quay về kho quản lý K02
+Đạt,BR02,"V03: tải 2,400.0/2,500 kg"
+Đạt,BR03,V03: thể tích 2.98/15 m³
+Đạt,BR01,V03: mọi đơn thuộc kho được phép
+Đạt,BR05_SOM,V03: không bắt đầu dỡ trước giờ mở khung
+Đạt,BR05_TRE,V03: mọi đơn dỡ xong trước hạn chót
+Đạt,BR06,"V03: về kho lúc 15:16, hết ca 19:00"
+Đạt,BR04,V04: xuất phát và quay về kho quản lý K02
+Đạt,BR02,"V04: tải 2,400.0/2,500 kg"
+Đạt,BR03,V04: thể tích 2.54/15 m³
+Đạt,BR01,V04: mọi đơn thuộc kho được phép
+Đạt,BR05_SOM,V04: không bắt đầu dỡ trước giờ mở khung
+Đạt,BR05_TRE,V04: mọi đơn dỡ xong trước hạn chót
+Đạt,BR06,"V04: về kho lúc 13:13, hết ca 19:00"

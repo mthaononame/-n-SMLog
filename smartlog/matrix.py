@@ -1,0 +1,167 @@
+# -*- coding: utf-8 -*-
+"""Ma trận khoảng cách và thời gian.
+
+Dùng nguyên bản thư viện của TV4: travel_lookup.TravelMatrix (lưu trữ, tra cứu) và các nguồn dữ liệu trong
+build_travel_matrix.py (EstimateProvider: Haversine x hệ số đường vòng; OSRMProvider: mạng đường thực).
+"""
+from __future__ import annotations
+
+import json
+import math
+import warnings
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+import pandas as pd
+
+import travel_lookup as tl                     # TV4
+from build_travel_matrix import EstimateProvider, OSRMProvider, DEFAULT_OSRM_URL   # TV4
+
+from .models import Dataset
+
+SOURCE_LABEL = {"uoc_luong": "Ước lượng (Haversine x hệ số đường vòng)", "osrm": "OSRM - mạng đường thực",
+                "google_routes": "Google Routes", "": "Không rõ"}
+
+
+class MatrixMismatch(Exception):
+    """Ma trận không khớp với bộ dữ liệu đang mở (thiếu địa điểm)."""
+
+
+def _locations_df(ds: Dataset) -> pd.DataFrame:
+    rows = []
+    for k, d in enumerate(ds.depots.values()):
+        rows.append({"loc_idx": k, "ma_vi_tri": d.id, "loai": "kho", "ten": d.name, "dia_chi": d.address,
+                     "vi_do": d.lat, "kinh_do": d.lon})
+    base = len(rows)
+    for k, o in enumerate(ds.orders):
+        rows.append({"loc_idx": base + k, "ma_vi_tri": o.id, "loai": "diem_giao", "ten": o.name,
+                     "dia_chi": o.address, "vi_do": o.lat, "kinh_do": o.lon})
+    return pd.DataFrame(rows)
+
+
+class Matrix:
+    """Bọc TravelMatrix của TV4, thêm nhãn nguồn và thời gian theo phút nguyên (làm tròn lên)."""
+
+    def __init__(self, tm: "tl.TravelMatrix", source: str, meta: Optional[dict] = None):
+        self.tm = tm
+        self.source = source
+        self.meta = meta or {}
+        self.ids = list(tm.ids)
+        self.index = {x: i for i, x in enumerate(self.ids)}
+        self.dist_m = tm.distance_matrix_m().astype(np.int64)
+        self.time_s = tm.time_matrix_s().astype(np.int64)
+        # phút nguyên, làm tròn LÊN để không bao giờ lạc quan hơn ma trận gốc về hạn giao
+        self.time_min = np.ceil(self.time_s / 60.0).astype(np.int64)
+
+    @property
+    def source_label(self) -> str:
+        return SOURCE_LABEL.get(self.source, self.source)
+
+    @property
+    def is_estimate(self) -> bool:
+        return self.source == "uoc_luong"
+
+    def km(self, a: str, b: str) -> float:
+        return float(self.dist_m[self.index[a], self.index[b]]) / 1000.0
+
+    def minutes(self, a: str, b: str) -> int:
+        return int(self.time_min[self.index[a], self.index[b]])
+
+    def missing_for(self, ds: Dataset):
+        return [x for x in ds.location_ids() if x not in self.index]
+
+    def check_covers(self, ds: Dataset):
+        miss = self.missing_for(ds)
+        if miss:
+            raise MatrixMismatch(f"Ma trận thiếu {len(miss)} địa điểm của bộ dữ liệu, ví dụ: {', '.join(miss[:6])}. "
+                                 "Hãy tạo lại ma trận cho bộ dữ liệu này.")
+
+    def km_table(self) -> pd.DataFrame:
+        return pd.DataFrame(self.dist_m / 1000.0, index=self.ids, columns=self.ids).round(2)
+
+    def min_table(self) -> pd.DataFrame:
+        return pd.DataFrame(self.time_s / 60.0, index=self.ids, columns=self.ids).round(1)
+
+    # ---- lưu theo đúng định dạng của TV4 (travel_matrix.csv dạng dài + locations.csv + meta)
+    def save(self, folder, ds: Optional[Dataset] = None) -> Path:
+        folder = Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        rows = []
+        for i, a in enumerate(self.ids):
+            for j, b in enumerate(self.ids):
+                if i == j:
+                    continue
+                rows.append({"ma_di": a, "ma_den": b, "khoang_cach_m": int(self.dist_m[i, j]),
+                             "thoi_gian_s": int(self.time_s[i, j]),
+                             "khoang_cach_km": round(self.dist_m[i, j] / 1000.0, 3),
+                             "thoi_gian_phut": round(self.time_s[i, j] / 60.0, 2), "nguon": self.source})
+        pd.DataFrame(rows).to_csv(folder / "travel_matrix.csv", index=False, encoding="utf-8-sig")
+        if ds is not None:
+            _locations_df(ds).to_csv(folder / "locations.csv", index=False, encoding="utf-8-sig")
+        meta = dict(self.meta)
+        meta.update({"provider": self.source, "created_by": "Smart Logistics App",
+                     "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                     "n_locations": len(self.ids)})
+        (folder / "travel_matrix_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        return folder / "travel_matrix.csv"
+
+
+def _from_result(ds: Dataset, res, source: str) -> Matrix:
+    locs = _locations_df(ds)
+    dist = np.asarray(res.dist_m, dtype=float)
+    dur = np.asarray(res.dur_s, dtype=float)
+    if np.isnan(dist).any() or np.isnan(dur).any():
+        bad = int(np.isnan(dist).sum())
+        raise MatrixMismatch(f"Nguồn bản đồ không tìm được đường cho {bad} cặp địa điểm (kiểm tra tọa độ).")
+    np.fill_diagonal(dist, 0)
+    np.fill_diagonal(dur, 0)
+    tm = tl.TravelMatrix(locs["ma_vi_tri"].tolist(), np.rint(dist), np.rint(dur),
+                         sources=np.asarray(res.nguon, dtype=object), locations=locs, meta=dict(res.meta))
+    return Matrix(tm, source, dict(res.meta))
+
+
+def build_estimate(ds: Dataset, circuity: float = 1.35, speed_kmh: float = 25.0) -> Matrix:
+    """Ma trận ước lượng offline (giả định của TV4: hệ số 1,35, tốc độ 25 km/h)."""
+    res = EstimateProvider(circuity=circuity, speed_kmh=speed_kmh).compute(_locations_df(ds))
+    return _from_result(ds, res, "uoc_luong")
+
+
+def build_osrm(ds: Dataset, base_url: str = DEFAULT_OSRM_URL, timeout: float = 30.0) -> Matrix:
+    """Ma trận theo mạng đường thực từ OSRM (cần Internet). Ghi nguồn: © OpenStreetMap contributors."""
+    res = OSRMProvider(base_url=base_url, timeout=timeout, retries=2).compute(_locations_df(ds))
+    return _from_result(ds, res, "osrm")
+
+
+def load_csv(path, ds: Optional[Dataset] = None) -> Matrix:
+    """Nạp travel_matrix.csv do TV4 (hoặc app) tạo; kiểm tra phủ đủ địa điểm của bộ dữ liệu."""
+    path = Path(path)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        tm = tl.TravelMatrix.from_csv(path, warn_if_estimate=False)
+    src = ""
+    if tm.sources is not None:
+        vals = {str(v) for v in np.asarray(tm.sources).ravel() if str(v)}
+        src = vals.pop() if len(vals) == 1 else ("hon_hop" if vals else "")
+    if not src:
+        src = str(tm.provider)
+        src = {"estimate": "uoc_luong", "osrm": "osrm", "google": "google_routes"}.get(src, src)
+    m = Matrix(tm, src, getattr(tm, "meta", {}) or {})
+    if ds is not None:
+        m.check_covers(ds)
+    return m
+
+
+def find_saved_matrix(ds: Dataset) -> Optional[Path]:
+    """travel_matrix.csv nằm cùng thư mục dữ liệu (nếu có và phủ đủ địa điểm)."""
+    p = Path(ds.folder) / "travel_matrix.csv"
+    return p if p.is_file() else None
+
+
+def haversine_km(lat1, lon1, lat2, lon2) -> float:
+    r = 6371.0088
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lon2 - lon1)
+    h = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(min(1.0, math.sqrt(h)))

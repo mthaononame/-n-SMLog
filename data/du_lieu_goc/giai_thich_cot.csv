@@ -1,0 +1,30 @@
+﻿Sheet,Cột,Ý nghĩa,Đơn vị / định dạng,Nguồn dữ liệu
+depots,ma_kho,Mã kho (khoá chính),text,Thực / đặt tên
+depots,ten_kho,"Tên điểm kho (bưu cục công khai). Địa điểm công khai dùng để xây dựng dữ liệu thử nghiệm, KHÔNG phải kho/khách hàng thực đã xác nhận hợp tác với dự án.",text,Thực
+depots,dia_chi,Địa chỉ kho,text,Thực
+depots,vi_do,Vĩ độ,độ thập phân (WGS84),Thực
+depots,kinh_do,Kinh độ,độ thập phân (WGS84),Thực
+vehicles,ma_xe,Mã xe (khoá chính),text,MÔ PHỎNG
+vehicles,ma_kho_quan_ly,"Kho quản lý, cũng là kho xe xuất phát (→ depots.ma_kho)",text,MÔ PHỎNG
+vehicles,tai_trong_kg,Tải trọng tối đa,kg,"MÔ PHỎNG (xe tải 2,5 tấn)"
+vehicles,the_tich_m3,Thể tích thùng hàng tối đa,m³,MÔ PHỎNG
+vehicles,gio_bat_dau_ca,Giờ bắt đầu làm việc,HH:MM,MÔ PHỎNG
+vehicles,gio_ket_thuc_ca,Giờ kết thúc làm việc,HH:MM,MÔ PHỎNG
+vehicles,chi_phi_vnd_km,"Chi phí biến đổi theo quãng đường di chuyển. Là GIẢ ĐỊNH dùng để thử nghiệm, chưa phải chi phí thực được xác minh. Nếu sau này dùng báo giá thuê xe thực tế, phải loại phần đã bao gồm trong giá thuê để tránh tính trùng.",VND/km,MÔ PHỎNG (giả định thử nghiệm)
+vehicles,chi_phi_co_dinh_vnd,"Chi phí cố định của mỗi xe cho 1 ca, tính MỘT LẦN khi xe được phân công giao ít nhất 1 đơn; không phụ thuộc quãng đường. Xe không được sử dụng thì không tính (= 0). Giá trị ban đầu 800.000 cho cả 4 xe là GIẢ ĐỊNH dùng để thử nghiệm, chưa phải chi phí thực được xác minh; sẽ kiểm tra thêm các mức chi phí khác ở giai đoạn đánh giá. Nếu sau này dùng báo giá thuê xe thực tế, phải tránh tính trùng những chi phí đã bao gồm trong giá thuê. Mục đích: giúp thuật toán cân nhắc giữa gom nhiều đơn vào ít xe (tận dụng sức chứa) và dùng thêm xe để đáp ứng hạn giao.",VND / xe / ca,MÔ PHỎNG (giả định thử nghiệm)
+orders,ma_don,"Mã đơn (khoá chính, 1 đơn = 1 điểm giao)",text,MÔ PHỎNG
+orders,ten_khach_hang,"Tên địa điểm giao (địa điểm công khai). Địa điểm công khai dùng để xây dựng dữ liệu thử nghiệm, KHÔNG phải kho/khách hàng thực đã xác nhận hợp tác với dự án.",text,Thực
+orders,dia_chi,Quận/khu vực của điểm giao,text,Thực
+orders,vi_do,Vĩ độ điểm giao,độ thập phân (WGS84),Thực
+orders,kinh_do,Kinh độ điểm giao,độ thập phân (WGS84),Thực
+orders,khoi_luong_kg,Khối lượng lô hàng,kg,MÔ PHỎNG
+orders,the_tich_m3,Thể tích lô hàng,m³,MÔ PHỎNG
+orders,thoi_gian_phuc_vu_phut,Thời gian dỡ hàng tại điểm. Được tính vào hạn giao: xe phải dỡ xong trước gio_ket_thuc.,phút,MÔ PHỎNG
+orders,gio_bat_dau,Giờ sớm nhất được bắt đầu giao và dỡ hàng tại điểm. Xe đến sớm hơn phải chờ đến giờ này mới bắt đầu dỡ.,HH:MM,MÔ PHỎNG
+orders,gio_ket_thuc,"Hạn chót phải HOÀN THÀNH việc giao và dỡ hàng (không chỉ là giờ xe đến điểm giao). Ràng buộc: giờ bắt đầu dỡ + thoi_gian_phuc_vu_phut <= gio_ket_thuc; tức xe phải đến muộn nhất lúc gio_ket_thuc - thoi_gian_phuc_vu_phut. Ví dụ: D01 hạn 16:00, dỡ 28 phút => xe phải đến chậm nhất 15:32.",HH:MM,MÔ PHỎNG
+orders,kho_phuc_vu,"Các kho có thể phục vụ đơn, ngăn cách bằng "";""",text,MÔ PHỎNG (hiện cho phép cả K01 và K02)
+quy_uoc,tong_chi_phi_xe,Tổng chi phí của một xe được sử dụng = chi_phi_co_dinh_vnd + chi_phi_vnd_km x số km di chuyển. Xe không được sử dụng = 0. Ví dụ: xe chạy 50 km => 800.000 + 12.000 x 50 = 1.400.000 VND.,VND,Công thức mô hình
+quy_uoc,hoan_thanh_don,"Một đơn được xem là đúng hạn khi xe đến, chờ (nếu đến trước gio_bat_dau), dỡ hàng xong (thoi_gian_phuc_vu_phut) và hoàn tất trước hoặc đúng gio_ket_thuc. Xe cũng phải về/kết thúc trong ca (gio_ket_thuc_ca).",HH:MM / phút,Quy ước mô hình
+quy_uoc,toa_do,"vi_do và kinh_do là 2 cột riêng, không gộp thành một cột và không thay dia_chi bằng toạ độ. dia_chi giữ dạng chữ để dễ đọc, toạ độ dùng để tính khoảng cách.",độ thập phân (WGS84),Quy ước dữ liệu
+quy_uoc,dinh_dang_file,"File CSV mã hoá UTF-8 có BOM (mở bằng Excel không lỗi tiếng Việt). Đọc bằng pandas dùng encoding=""utf-8-sig"". Dấu thập phân là dấu chấm; giờ định dạng HH:MM; khối lượng kg, thể tích m3, thời gian phút, chi phí VND.",text,Quy ước dữ liệu
+quy_uoc,pham_vi_du_lieu,"Toạ độ và tên kho/điểm giao lấy từ địa điểm công khai. Đơn hàng, đội xe, chi phí, hạn giao là DỮ LIỆU MÔ PHỎNG để thử nghiệm, chưa thu thập từ doanh nghiệp thực.",text,Ghi chú chung

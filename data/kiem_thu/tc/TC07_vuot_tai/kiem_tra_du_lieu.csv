@@ -1,0 +1,3 @@
+﻿kich_ban,muc_do,file,dong,cot,ma_loi,noi_dung
+TC07_vuot_tai,WARNING,orders.csv,12,khoi_luong_kg,W_FEAS_ORDER_TOO_HEAVY,Đơn D11 nặng 2600.0 kg > tải trọng lớn nhất của xe có thể phục vụ (2500 kg) -> không xe nào chở được
+TC07_vuot_tai,INFO,orders.csv,12,vi_do,I_SAME_LOCATION,"Đơn D11 cùng địa điểm với đơn D05 (được phép, mỗi đơn có mã riêng)"

@@ -1,0 +1,51 @@
+﻿ma_don,ten_khach_hang,dia_chi,vi_do,kinh_do,khoi_luong_kg,the_tich_m3,thoi_gian_phuc_vu_phut,gio_bat_dau,gio_ket_thuc,kho_phuc_vu
+D001,Cửa hàng vật tư Phú Nhuận #001,"Phú Nhuận, TP. Hồ Chí Minh (điểm giả lập)",10.79137,106.662489,67.7,2.25,9,13:00,17:00,K01
+D002,Nhà hàng Tân Bình #002,"Tân Bình, TP. Hồ Chí Minh (điểm giả lập)",10.806605,106.653673,79.8,0.34,9,10:30,12:30,K01;K02
+D003,Nhà hàng Bình Thạnh #003,"Bình Thạnh, TP. Hồ Chí Minh (điểm giả lập)",10.825404,106.707364,175.4,0.8,14,07:00,11:00,K01
+D004,Văn phòng Tân Bình #004,"Tân Bình, TP. Hồ Chí Minh (điểm giả lập)",10.81145,106.663965,81.8,0.32,10,07:00,11:00,K01;K02
+D005,Văn phòng Bình Thạnh #005,"Bình Thạnh, TP. Hồ Chí Minh (điểm giả lập)",10.798323,106.705109,149.4,0.63,14,07:00,11:00,K01
+D006,Cửa hàng điện máy Quận 1 #006,"Quận 1, TP. Hồ Chí Minh (điểm giả lập)",10.788292,106.714982,140.3,0.6,15,14:00,16:00,K01;K02
+D007,Shop thời trang Phú Nhuận #007,"Phú Nhuận, TP. Hồ Chí Minh (điểm giả lập)",10.811904,106.671244,117.0,0.74,13,07:00,18:00,K01;K02
+D008,Cửa hàng tiện lợi Quận 7 #008,"Quận 7, TP. Hồ Chí Minh (điểm giả lập)",10.741769,106.734541,512.8,1.94,23,07:00,11:00,K01;K02
+D009,Nhà hàng Bình Tân #009,"Bình Tân, TP. Hồ Chí Minh (điểm giả lập)",10.75781,106.594033,77.3,1.97,13,07:00,11:00,K01;K02
+D010,Cửa hàng tiện lợi Bình Tân #010,"Bình Tân, TP. Hồ Chí Minh (điểm giả lập)",10.773856,106.605657,107.2,2.46,14,07:00,18:00,K01
+D011,Văn phòng Tân Bình #011,"Tân Bình, TP. Hồ Chí Minh (điểm giả lập)",10.804601,106.657394,177.2,0.75,12,13:00,17:00,K01;K02
+D012,Nhà hàng Quận 8 #012,"Quận 8, TP. Hồ Chí Minh (điểm giả lập)",10.733781,106.630988,779.1,2.11,26,13:00,17:00,K01
+D013,Tạp hóa Quận 10 #013,"Quận 10, TP. Hồ Chí Minh (điểm giả lập)",10.785957,106.672504,103.6,0.49,12,07:00,18:00,K01;K02
+D014,Cửa hàng vật tư Quận 11 #014,"Quận 11, TP. Hồ Chí Minh (điểm giả lập)",10.784519,106.629069,667.5,2.42,28,07:00,18:00,K01;K02
+D015,Quán cà phê TP. Thủ Đức #015,"TP. Thủ Đức, TP. Hồ Chí Minh (điểm giả lập)",10.866796,106.740125,69.2,0.22,8,07:00,18:00,K01;K02
+D016,Cửa hàng vật tư TP. Thủ Đức #016,"TP. Thủ Đức, TP. Hồ Chí Minh (điểm giả lập)",10.83725,106.758464,78.8,0.31,13,07:00,11:00,K02
+D017,Cửa hàng tiện lợi Quận 3 #017,"Quận 3, TP. Hồ Chí Minh (điểm giả lập)",10.786653,106.685199,199.2,0.73,16,13:00,17:00,K01
+D018,Quán cà phê Quận 7 #018,"Quận 7, TP. Hồ Chí Minh (điểm giả lập)",10.745286,106.721226,195.6,1.3,11,07:00,18:00,K01;K02
+D019,Văn phòng TP. Thủ Đức #019,"TP. Thủ Đức, TP. Hồ Chí Minh (điểm giả lập)",10.845274,106.757827,194.0,1.07,14,11:30,13:30,K02
+D020,Shop thời trang Bình Tân #020,"Bình Tân, TP. Hồ Chí Minh (điểm giả lập)",10.786671,106.607646,120.1,0.79,10,07:00,18:00,K01;K02
+D021,Nhà thuốc Bình Tân #021,"Bình Tân, TP. Hồ Chí Minh (điểm giả lập)",10.768979,106.619826,22.8,0.15,12,07:00,18:00,K01;K02
+D022,Cửa hàng tiện lợi Tân Bình #022,"Tân Bình, TP. Hồ Chí Minh (điểm giả lập)",10.786507,106.659991,84.6,0.32,13,13:00,15:00,K01
+D023,Cửa hàng điện máy Bình Chánh #023,"Bình Chánh, TP. Hồ Chí Minh (điểm giả lập)",10.688493,106.605795,584.5,2.09,23,07:00,18:00,K01
+D024,Cửa hàng vật tư Phú Nhuận #024,"Phú Nhuận, TP. Hồ Chí Minh (điểm giả lập)",10.792708,106.676139,127.1,2.77,10,07:00,11:00,K01;K02
+D025,Văn phòng Quận 12 #025,"Quận 12, TP. Hồ Chí Minh (điểm giả lập)",10.859063,106.651614,216.7,1.33,17,07:00,11:00,K01
+D026,Nhà hàng TP. Thủ Đức #026,"TP. Thủ Đức, TP. Hồ Chí Minh (điểm giả lập)",10.845471,106.744831,639.2,1.92,27,13:00,17:00,K01;K02
+D027,Tạp hóa Quận 12 #027,"Quận 12, TP. Hồ Chí Minh (điểm giả lập)",10.869994,106.639117,126.3,0.48,9,07:00,11:00,K01;K02
+D028,Tạp hóa TP. Thủ Đức #028,"TP. Thủ Đức, TP. Hồ Chí Minh (điểm giả lập)",10.836157,106.748973,32.1,0.14,8,07:00,11:00,K01;K02
+D029,Shop thời trang Gò Vấp #029,"Gò Vấp, TP. Hồ Chí Minh (điểm giả lập)",10.826652,106.663869,42.2,0.18,10,07:00,18:00,K01
+D030,Nhà thuốc Quận 10 #030,"Quận 10, TP. Hồ Chí Minh (điểm giả lập)",10.771213,106.684038,140.7,5.03,10,07:00,18:00,K01;K02
+D031,Cửa hàng tiện lợi Quận 5 #031,"Quận 5, TP. Hồ Chí Minh (điểm giả lập)",10.752408,106.667788,135.7,0.46,11,07:00,18:00,K01;K02
+D032,Cửa hàng điện máy Quận 12 #032,"Quận 12, TP. Hồ Chí Minh (điểm giả lập)",10.861535,106.625135,138.7,0.63,12,07:00,11:00,K01;K02
+D033,Shop thời trang Tân Bình #033,"Tân Bình, TP. Hồ Chí Minh (điểm giả lập)",10.814385,106.662949,242.4,0.8,15,07:00,11:00,K01;K02
+D034,Nhà hàng Tân Phú #034,"Tân Phú, TP. Hồ Chí Minh (điểm giả lập)",10.781976,106.634077,108.3,0.55,10,14:00,16:00,K01;K02
+D035,Nhà hàng Bình Thạnh #035,"Bình Thạnh, TP. Hồ Chí Minh (điểm giả lập)",10.810633,106.693088,276.4,1.06,14,07:00,18:00,K01;K02
+D036,Văn phòng Quận 11 #036,"Quận 11, TP. Hồ Chí Minh (điểm giả lập)",10.763909,106.643874,93.9,0.39,10,13:00,17:00,K01;K02
+D037,Nhà hàng Tân Phú #037,"Tân Phú, TP. Hồ Chí Minh (điểm giả lập)",10.7888,106.615271,99.9,0.37,11,09:00,11:00,K01;K02
+D038,Tạp hóa Nhà Bè #038,"Nhà Bè, TP. Hồ Chí Minh (điểm giả lập)",10.685685,106.698945,122.9,0.76,14,07:00,11:00,K01
+D039,Nhà thuốc Phú Nhuận #039,"Phú Nhuận, TP. Hồ Chí Minh (điểm giả lập)",10.79293,106.677811,110.3,0.54,14,07:00,11:00,K01
+D040,Shop thời trang Tân Bình #040,"Tân Bình, TP. Hồ Chí Minh (điểm giả lập)",10.814334,106.654096,163.6,0.6,12,07:00,11:00,K01
+D041,Cửa hàng điện máy Bình Thạnh #041,"Bình Thạnh, TP. Hồ Chí Minh (điểm giả lập)",10.816114,106.720729,413.7,1.1,21,13:00,15:00,K01;K02
+D042,Tạp hóa Gò Vấp #042,"Gò Vấp, TP. Hồ Chí Minh (điểm giả lập)",10.834631,106.660609,68.9,1.59,12,13:00,17:00,K01;K02
+D043,Nhà thuốc Quận 11 #043,"Quận 11, TP. Hồ Chí Minh (điểm giả lập)",10.766756,106.640964,173.4,0.57,10,13:00,17:00,K01;K02
+D044,Văn phòng Tân Bình #044,"Tân Bình, TP. Hồ Chí Minh (điểm giả lập)",10.794672,106.654272,144.4,0.53,10,13:00,17:00,K01;K02
+D045,Cửa hàng điện máy Hóc Môn #045,"Hóc Môn, TP. Hồ Chí Minh (điểm giả lập)",10.899039,106.596439,417.8,1.32,17,13:00,17:00,K01
+D046,Shop thời trang Tân Bình #046,"Tân Bình, TP. Hồ Chí Minh (điểm giả lập)",10.805523,106.6219,116.4,0.44,9,07:00,11:00,K01
+D047,Nhà hàng Tân Bình #047,"Tân Bình, TP. Hồ Chí Minh (điểm giả lập)",10.789761,106.670003,380.0,2.1,19,07:00,18:00,K01;K02
+D048,Nhà hàng Tân Phú #048,"Tân Phú, TP. Hồ Chí Minh (điểm giả lập)",10.784242,106.631391,109.4,2.85,9,07:00,18:00,K01;K02
+D049,Nhà thuốc Quận 1 #049,"Quận 1, TP. Hồ Chí Minh (điểm giả lập)",10.765667,106.699458,167.8,0.58,12,07:00,18:00,K01;K02
+D050,Văn phòng Quận 1 #050,"Quận 1, TP. Hồ Chí Minh (điểm giả lập)",10.772352,106.717797,161.9,0.72,11,07:00,18:00,K01;K02

@@ -1,0 +1,17 @@
+﻿ma_xe,kho_xuat_phat,thu_tu_diem,ma_diem,loai_diem,ten_diem,gio_den,bat_dau_do,do_xong,cho_phut,han_giao,khoi_luong_kg,the_tich_m3,km_tu_diem_truoc
+V01,K01,0,K01,Kho xuất phát,SPX Express - Bưu cục PN/Cầu Kiệu,,11:02,11:02,0,,0.0,0.0,0.0
+V01,K01,1,D10,Điểm giao,Sân bay Tân Sơn Nhất,11:15,11:15,11:26,0,09:00-12:00,1200.0,0.88,5.21
+V01,K01,2,D04,Điểm giao,Aeon Tân Phú,11:41,11:41,12:00,0,07:00-12:00,1200.0,1.72,5.867
+V01,K01,3,K01,Kho kết thúc,SPX Express - Bưu cục PN/Cầu Kiệu,12:26,12:26,12:26,0,,0.0,0.0,10.611
+V02,K01,0,K01,Kho xuất phát,SPX Express - Bưu cục PN/Cầu Kiệu,,09:30,09:30,0,,0.0,0.0,0.0
+V02,K01,1,D02,Điểm giao,Chợ Bến Thành,09:41,09:41,10:00,0,07:00-10:00,1200.0,0.62,4.319
+V02,K01,2,D08,Điểm giao,Bệnh viện Chợ Rẫy,10:15,10:15,10:26,0,08:00-12:00,1200.0,0.73,6.091
+V02,K01,3,K01,Kho kết thúc,SPX Express - Bưu cục PN/Cầu Kiệu,10:45,10:45,10:45,0,,0.0,0.0,7.704
+V03,K02,0,K02,Kho xuất phát,Kho J&T 028H87,,13:48,13:48,0,,0.0,0.0,0.0
+V03,K02,1,D01,Điểm giao,Metro An Phú,13:58,13:58,14:26,0,10:00-16:00,1200.0,2.11,3.849
+V03,K02,2,D03,Điểm giao,Landmark 81,14:34,14:34,15:00,0,09:00-15:00,1200.0,0.87,3.027
+V03,K02,3,K02,Kho kết thúc,Kho J&T 028H87,15:16,15:16,15:16,0,,0.0,0.0,6.411
+V04,K02,0,K02,Kho xuất phát,Kho J&T 028H87,,11:33,11:33,0,,0.0,0.0,0.0
+V04,K02,1,D07,Điểm giao,GO! Gò Vấp,12:00,12:00,12:22,0,12:00-18:00,1200.0,1.46,11.213
+V04,K02,2,D06,Điểm giao,Gigamall,12:37,12:37,13:00,0,10:00-13:00,1200.0,1.08,6.103
+V04,K02,3,K02,Kho kết thúc,Kho J&T 028H87,13:13,13:13,13:13,0,,0.0,0.0,5.141

@@ -1,0 +1,2 @@
+﻿kich_ban,muc_do,file,dong,cot,ma_loi,noi_dung
+TC10_kho_khong_ton_tai,ERROR,orders.csv,2,kho_phuc_vu,E_REF_DEPOT,"Đơn D01: kho 'K99' không tồn tại trong depots.csv (kho hợp lệ: K01, K02)"

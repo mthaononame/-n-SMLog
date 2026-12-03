@@ -1,0 +1,16 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Chạy Smart Logistics App",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/main.py",
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "preLaunchTask": "Chuẩn bị môi trường (.venv)",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    }
+  ]
+}

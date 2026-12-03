@@ -1,0 +1,11 @@
+﻿ma_tc,noi_dung,ket_qua_bo_giai_tich_hop,danh_gia,thu_muc,ghi_chu
+TC01,Đơn thiếu hoặc trùng,"10/10 đơn được giao; không thiếu, trùng hoặc thừa; công cụ TV5: ĐẠT",PASS,data/kiem_thu/tc/TC01_TC06_bo_goc,
+TC02,Tải trọng và thể tích xe,"V02: 2.299,5/2.500 kg và 7,48/15 m³; V03: 1.437,2/2.500 kg và 5,53/15 m³",PASS,data/kiem_thu/tc/TC01_TC06_bo_goc,
+TC03,Kho phục vụ hợp lệ,Mọi đơn do xe thuộc kho được phép giao,PASS,data/kiem_thu/tc/TC01_TC06_bo_goc,
+TC04,Khung giờ giao,Mọi đơn dỡ xong trong khung giờ,PASS,data/kiem_thu/tc/TC01_TC06_bo_goc,
+TC05,Quay về đúng kho,V02 xuất phát và về K01; V03 xuất phát và về K02,PASS,data/kiem_thu/tc/TC01_TC06_bo_goc,
+TC06,Kết thúc ca,V02 về kho 12:43; V03 về kho 15:19; hết ca 19:00,PASS,data/kiem_thu/tc/TC01_TC06_bo_goc,
+TC07,Đơn vượt tải trọng,"Đơn 2.600 kg bị để lại, lý do: Thiếu tải trọng: đơn 2.600 kg > tải trọng lớn nhất 2.500 kg của xe hợp lệ; 10 đơn còn lại được giao; kiểm tra dữ liệu cảnh báo W_FEAS_ORDER_TOO_HEAVY",PASS,data/kiem_thu/tc/TC07_vuot_tai,
+TC08,Đơn vượt thể tích,"Đơn 500 kg, 16 m³ bị để lại, lý do: Thiếu thể tích: đơn 16 m³ > thể tích lớn nhất 15 m³ của xe hợp lệ; 10 đơn còn lại được giao; kiểm tra dữ liệu cảnh báo W_FEAS_ORDER_TOO_BULKY",PASS,data/kiem_thu/tc/TC08_vuot_the_tich,
+TC09,Tổng nhu cầu vượt năng lực,"12.000 kg so với 10.000 kg; giao 8/10 đơn (mức tối đa); chưa giao: D05 (Thiếu năng lực đội xe: tổng khối lượng 12.000,0 kg > tổng tải trọng 10.000 kg), D09 (Thiếu năng lực đội xe: tổng khối lượng 12.000,0 kg > tổng tải trọng 10.000 kg)",PASS,data/kiem_thu/tc/TC09_vuot_nang_luc,
+TC10,Kho không tồn tại,"Lớp 1: kiểm tra dữ liệu báo ERROR E_REF_DEPOT (1 lỗi), ứng dụng khóa nút Lập kế hoạch; lớp 2: chạy thẳng bộ giải vẫn để lại D01, lý do: Dữ liệu: kho phục vụ K99 không tồn tại trong depots.csv; giao 9/10",PASS,data/kiem_thu/tc/TC10_kho_khong_ton_tai,
