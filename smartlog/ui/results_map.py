@@ -399,7 +399,7 @@ class ResultsMapMixin:
                          "không đơn nào trễ" if k["don_tre"] == 0 else f"{k['don_tre']} đơn dự kiến trễ",
                          None if k["don_tre"] == 0 else "warn")
         rc["km"].set(f"{_n(k['tong_km'])} km",
-                     "ước tính đường chim bay" if self.matrix and self.matrix.is_estimate else "theo đường đi")
+                     "ước tính đường chim bay" if self.matrix and self.matrix.is_estimate else "theo đường thực (OSRM)")
         rc["cost"].set(f"{_n(k['tong_chi_phi'] / 1e6, 2)} tr",
                        f"{_n(k['chi_phi_co_dinh'] / 1e6, 1)} theo ca, {_n(k['chi_phi_bien_doi'] / 1e6, 2)} theo km")
         rc["check"].set("Có" if not bad else "Không", f"đạt {len(checks) - len(bad)}/{len(checks)} điều kiện",

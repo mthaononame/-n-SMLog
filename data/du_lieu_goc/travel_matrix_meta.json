@@ -1,116 +1,75 @@
 {
-  "schema_version": 2,
-  "provider": "estimate",
-  "fallback_from": null,
-  "provider_detail": {
-    "method": "haversine x circuity; thoi_gian = quang_duong / toc_do",
-    "circuity": 1.35,
-    "speed_kmh": 25.0,
-    "n_requests": 0
-  },
-  "scenario": "du_lieu_goc",
-  "subset": {
-    "mode": "all",
-    "n_total": 12
-  },
-  "created_utc": "2026-11-21T09:23:57+00:00",
-  "created_vn": "2026-11-21T16:23:57+07:00",
-  "n_locations": 12,
-  "n_kho": 2,
-  "n_diem_giao": 10,
-  "n_pairs": 132,
-  "location_ids": [
-    "K01",
-    "K02",
-    "D01",
-    "D02",
-    "D03",
-    "D04",
-    "D05",
-    "D06",
-    "D07",
-    "D08",
-    "D09",
-    "D10"
-  ],
-  "colocated": [],
-  "units": {
-    "khoang_cach_m": "mét (int)",
-    "thoi_gian_s": "giây (int)"
-  },
-  "quality_thresholds": {
-    "snap_warn_m": 100.0,
-    "snap_error_m": 500.0
-  },
-  "location_quality_summary": {
-    "KHONG_KIEM_TRA": 12
-  },
-  "input_validation": {
-    "used": false
-  },
-  "inputs": {
-    "depots.csv": {
-      "path": "data/depots.csv",
-      "sha256": "780f0a12596f92297fe35cedc1fca5b775667368f0b387c4cd3cbe405715b750"
+  "server": "https://router.project-osrm.org",
+  "profile": "driving",
+  "n_requests": 1,
+  "max_coords": 100,
+  "annotations": "duration,distance",
+  "max_snap_m": 51.2,
+  "snap_warnings": [],
+  "location_snap": [
+    {
+      "ma": "K01",
+      "khoang_cach_den_duong_m": 3.2,
+      "ten_duong": "Hẻm 49 Nhiêu Tứ"
     },
-    "orders.csv": {
-      "path": "data/orders.csv",
-      "sha256": "22f74c29307479b02a1d97aab2f9c289fc784e76ea2015381f59832f8b748ace"
+    {
+      "ma": "K02",
+      "khoang_cach_den_duong_m": 36.0,
+      "ten_duong": ""
     },
-    "vehicles.csv": {
-      "path": "data/vehicles.csv",
-      "sha256": "30179f02f2de162097ebc82bc2829f27d99a60e151f346ff1f1211092a0c4edc"
+    {
+      "ma": "D01",
+      "khoang_cach_den_duong_m": 7.4,
+      "ten_duong": "Song Hành Võ Nguyên Giáp"
+    },
+    {
+      "ma": "D02",
+      "khoang_cach_den_duong_m": 51.2,
+      "ten_duong": "Phan Bội Châu"
+    },
+    {
+      "ma": "D03",
+      "khoang_cach_den_duong_m": 23.2,
+      "ten_duong": "Đường số 5"
+    },
+    {
+      "ma": "D04",
+      "khoang_cach_den_duong_m": 23.6,
+      "ten_duong": "Đường N4"
+    },
+    {
+      "ma": "D05",
+      "khoang_cach_den_duong_m": 39.9,
+      "ten_duong": "Hoàng Văn Thái"
+    },
+    {
+      "ma": "D06",
+      "khoang_cach_den_duong_m": 0.2,
+      "ten_duong": ""
+    },
+    {
+      "ma": "D07",
+      "khoang_cach_den_duong_m": 16.2,
+      "ten_duong": ""
+    },
+    {
+      "ma": "D08",
+      "khoang_cach_den_duong_m": 4.2,
+      "ten_duong": ""
+    },
+    {
+      "ma": "D09",
+      "khoang_cach_den_duong_m": 3.6,
+      "ten_duong": ""
+    },
+    {
+      "ma": "D10",
+      "khoang_cach_den_duong_m": 0.0,
+      "ten_duong": "Đường vào Ga T3"
     }
-  },
-  "outputs_sha256": {
-    "locations.csv": "37114d71e681770866f4ab40a4f4206fd492a838b74b453b9d8261f3477ed014",
-    "travel_matrix.csv": "b23b21d12bf8245fed064b1993ed976fecf19a2148ca7aa6212d9499e1c98e2b",
-    "matrix_distance_km.csv": "fc1595ffd2dc6353326fdfc364a239152c9eac01990b54832fb52dbc7ce925b2",
-    "matrix_duration_min.csv": "5de0f69a8fcb3f0627f5023a0858bfef865f1c55e11db2351bd4e02124a96fc9",
-    "location_quality.csv": "c905438b6a71f8ac67a1d90b940b239957256411f8380a92bb95a3f904505045"
-  },
-  "validation": {
-    "n": 12,
-    "n_pairs": 132,
-    "khoang_cach_km": {
-      "min": 3.027,
-      "mean": 11.075,
-      "max": 25.121
-    },
-    "thoi_gian_phut": {
-      "min": 7.27,
-      "mean": 26.58,
-      "max": 60.28
-    },
-    "toc_do_tb_kmh": 25.0,
-    "he_so_duong_vong": {
-      "min": 1.35,
-      "mean": 1.35,
-      "max": 1.35
-    },
-    "bat_doi_xung_max_pct": 0.0,
-    "vi_pham_tam_giac_thoi_gian": 0
-  },
-  "warnings": [],
-  "filled_pairs": [],
-  "runtime_s": 0.03,
-  "software": {
-    "python": "3.12.3",
-    "pandas": "3.0.6",
-    "numpy": "2.5.4",
-    "requests": "2.34.2"
-  },
-  "check": {
-    "errors": 0,
-    "warnings": 1,
-    "info": 2,
-    "report": "travel_check_report.csv",
-    "issues": [
-      {
-        "level": "WARNING",
-        "code": "W_PROVIDER_ESTIMATE",
-        "message": "Dữ liệu là ƯỚC LƯỢNG (đường chim bay x hệ số), KHÔNG phải mạng đường thực. Chạy: python build_travel_matrix.py --provider osrm"
-      }
-    ]
-  }
+  ],
+  "provider": "osrm",
+  "created_by": "Smart Logistics App",
+  "created_utc": "2026-12-10T01:57:09+00:00",
+  "n_locations": 12
 }

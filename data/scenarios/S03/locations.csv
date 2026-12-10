@@ -1,0 +1,28 @@
+﻿loc_idx,ma_vi_tri,loai,ten,dia_chi,vi_do,kinh_do
+0,K01,kho,SPX Express - Bưu cục PN/Cầu Kiệu,"53 Cù Lao, Cầu Kiệu, Hồ Chí Minh 72222, Việt Nam",10.80013297922369,106.6893717551218
+1,K02,kho,Kho J&T 028H87,"RQF5+C29, Thủ Đức, Hồ Chí Minh, Việt Nam",10.82450621022111,106.7561346402375
+2,D01,diem_giao,Metro An Phú,TP. Thủ Đức,10.8022968922523,106.7430916204482
+3,D02,diem_giao,Chợ Bến Thành,Quận 1,10.7726538062566,106.6980422534495
+4,D03,diem_giao,Landmark 81,Bình Thạnh,10.7962905866861,106.7234967912236
+5,D04,diem_giao,Aeon Tân Phú,Tân Phú,10.80183610285794,106.6174280399574
+6,D05,diem_giao,Crescent Mall,Quận 7,10.72870455819639,106.7188057118523
+7,D06,diem_giao,Gigamall,TP. Thủ Đức,10.82801225659217,106.7214496399577
+8,D07,diem_giao,GO! Gò Vấp,Gò Vấp,10.82605016075397,106.6801035669425
+9,D08,diem_giao,Bệnh viện Chợ Rẫy,Quận 5,10.75801215320188,106.6595238246136
+10,D09,diem_giao,Chợ Phú Định,Quận 8,10.71998637982251,106.6231008804339
+11,D10,diem_giao,Sân bay Tân Sơn Nhất,Tân Bình,10.81148209872419,106.6559831838512
+12,D11,diem_giao,Vincom Center Đồng Khởi,Quận 1,10.7781,106.702
+13,D12,diem_giao,Chợ Bình Tây,Quận 6,10.7506,106.6503
+14,D13,diem_giao,Đầm Sen,Quận 11,10.7633,106.6361
+15,D14,diem_giao,Vạn Hạnh Mall,Quận 10,10.7708,106.6702
+16,D15,diem_giao,SC VivoCity,Quận 7,10.7298,106.7058
+17,D16,diem_giao,Bệnh viện Nhi Đồng 1,Quận 10,10.7686,106.6773
+18,D17,diem_giao,Đại học Bách khoa TP.HCM,Quận 10,10.7731,106.66
+19,D18,diem_giao,Thảo Cầm Viên Sài Gòn,Quận 1,10.7876,106.7053
+20,D19,diem_giao,Lotte Mart Quận 7,Quận 7,10.7413,106.7022
+21,D20,diem_giao,Etown Cộng Hòa,Tân Bình,10.801,106.6531
+22,D21,diem_giao,Công viên Gia Định,Phú Nhuận,10.8105,106.6775
+23,D22,diem_giao,Chợ Thủ Đức,TP. Thủ Đức,10.8497,106.7536
+24,D23,diem_giao,Suối Tiên,TP. Thủ Đức,10.8654,106.8026
+25,D24,diem_giao,Landmark 81 - Khu văn phòng,Bình Thạnh,10.7962905866861,106.7234967912236
+26,D25,diem_giao,Chợ Bến Thành - Cổng Nam,Quận 1,10.7726538062566,106.6980422534495

@@ -94,6 +94,15 @@ class _NavAdapter:
         return self.nav.count()
 
 
+def _load_road_file(path, ds):
+    """Nạp travel_matrix.csv; chỉ nhận quãng đường thực, từ chối tệp ước lượng đường chim bay."""
+    m = mxmod.load_csv(path, ds)
+    if m.is_estimate:
+        raise ValueError("Tệp này là ma trận ước lượng theo đường chim bay. Ứng dụng chỉ dùng quãng đường thực: "
+                         "chọn Đường thực OSRM hoặc một tệp travel_matrix.csv lấy từ OSRM.")
+    return m
+
+
 def vnum(x, nd=1):
     return vn(x, "{:,.%df}" % nd)
 
@@ -383,13 +392,13 @@ class MainWindow(ResultsMapMixin, QMainWindow):
 
         n = valmod.counts(self.issues or [])
         vstate = "err" if n["ERROR"] else ("warn" if n["WARNING"] else "ok")
-        mstate = ("warn" if self.matrix.is_estimate else "ok") if self.matrix else "todo"
+        mstate = ("warn" if self.matrix.is_estimate else "ok") if self.matrix else (
+            "err" if getattr(self, "matrix_error", "") else "todo")
         sstate = "ok" if self.solutions else "todo"
         self._set_step("data", "ok", f"{t['so_don']} đơn, {t['so_xe']} xe")
         self._set_step("valid", vstate, f"{n['ERROR']} lỗi, {n['WARNING']} cảnh báo")
-        self._set_step("matrix", mstate, (self.matrix.source_label + (": quãng đường ước tính, chưa theo đường thực"
-                                                                       if self.matrix.is_estimate else ""))
-                       if self.matrix else "Chưa có")
+        self._set_step("matrix", mstate, self.matrix.source_label if self.matrix else
+                       ("Chưa có, cần Internet lần đầu" if getattr(self, "matrix_error", "") else "Đang lấy..."))
         self._set_step("solve", sstate, "Đã lập" if self.solutions else "Chưa lập")
 
         # bước 1: dữ liệu
@@ -414,9 +423,8 @@ class MainWindow(ResultsMapMixin, QMainWindow):
                   + (", tất cả đúng giờ." if k["don_tre"] == 0 else f", {k['don_tre']} đơn trễ.")
                   + (f" {k['don_chua_phuc_vu']} đơn chưa xếp được, xem lý do trong kế hoạch."
                      if k["don_chua_phuc_vu"] else ""))
-        if self.matrix is not None and self.matrix.is_estimate:
-            s2 += (" Lưu ý: quãng đường đang ước tính theo đường chim bay; bật Chế độ nâng cao, mục Quãng đường, "
-                   "để lấy theo đường thực.")
+        if self.matrix is None and getattr(self, "matrix_error", ""):
+            s2 = self.matrix_error
         # bước 3: giao việc
         s3 = ("Xem lịch trình từng xe, in phiếu giao hàng cho tài xế (mỗi xe một trang) và xuất Excel để lưu."
               if best is not None else "Mở được sau khi lập kế hoạch.")
@@ -610,33 +618,15 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         g = QGridLayout(box)
         g.setHorizontalSpacing(12)
         g.setVerticalSpacing(8)
-        self.rb_est = QRadioButton("Ước lượng offline")
-        self.rb_est.setToolTip("Đường chim bay nhân hệ số đường vòng, tốc độ trung bình giả định")
         self.rb_osrm = QRadioButton("Đường thực OSRM (cần Internet)")
-        self.rb_osrm.setToolTip("Khoảng cách và thời gian theo mạng đường thật, dữ liệu © OpenStreetMap contributors")
-        self.rb_file = QRadioButton("Tệp travel_matrix.csv có sẵn")
-        self.rb_file.setToolTip("Định dạng của TV4")
-        self.rb_est.setChecked(True)
+        self.rb_osrm.setToolTip("Quãng đường và thời gian theo mạng đường thật, dữ liệu © OpenStreetMap contributors. "
+                                "Lấy xong được lưu vào thư mục dữ liệu, lần sau không cần mạng.")
+        self.rb_file = QRadioButton("Tệp travel_matrix.csv đường thực có sẵn")
+        self.rb_file.setToolTip("Định dạng của TV4; tệp ước lượng đường chim bay không được chấp nhận")
+        self.rb_osrm.setChecked(True)
         grp = QButtonGroup(self)
-        for rb in (self.rb_est, self.rb_osrm, self.rb_file):
+        for rb in (self.rb_osrm, self.rb_file):
             grp.addButton(rb)
-        g.addWidget(self.rb_est, 0, 0, 1, 5)
-        lab = QLabel("Hệ số đường vòng")
-        lab.setObjectName("muted")
-        g.addWidget(lab, 1, 1)
-        self.sp_circ = QDoubleSpinBox()
-        self.sp_circ.setRange(1.0, 3.0)
-        self.sp_circ.setSingleStep(0.05)
-        self.sp_circ.setValue(1.35)
-        g.addWidget(self.sp_circ, 1, 2)
-        lab = QLabel("Tốc độ trung bình")
-        lab.setObjectName("muted")
-        g.addWidget(lab, 1, 3)
-        self.sp_speed = QDoubleSpinBox()
-        self.sp_speed.setRange(5, 90)
-        self.sp_speed.setValue(25)
-        self.sp_speed.setSuffix(" km/h")
-        g.addWidget(self.sp_speed, 1, 4)
         g.addWidget(self.rb_osrm, 2, 0, 1, 5)
         lab = QLabel("Máy chủ OSRM")
         lab.setObjectName("muted")
@@ -691,35 +681,64 @@ class MainWindow(ResultsMapMixin, QMainWindow):
             return
         ds = self.ds
         if self.rb_file.isChecked():
-            fn, args, label = mxmod.load_csv, (self.ed_mfile.text().strip(), ds), "Đang nạp ma trận..."
+            fn, args, label = _load_road_file, (self.ed_mfile.text().strip(), ds), "Đang nạp ma trận..."
             if not args[0]:
                 QMessageBox.warning(self, APP_NAME, "Chưa chọn tệp travel_matrix.csv")
                 return
-        elif self.rb_osrm.isChecked():
-            self.settings.setValue("osrm_url", self.ed_osrm.text().strip())
-            fn, args, label = mxmod.build_osrm, (ds, self.ed_osrm.text().strip()), "Đang lấy ma trận từ OSRM..."
         else:
-            fn, args, label = mxmod.build_estimate, (ds, self.sp_circ.value(), self.sp_speed.value()), "Đang tạo ma trận ước lượng..."
+            self.settings.setValue("osrm_url", self.ed_osrm.text().strip())
+            fn, args, label = mxmod.build_osrm, (ds, self.ed_osrm.text().strip()), "Đang lấy quãng đường thực từ OSRM..."
         self._start(label)
         wk = Worker(fn, *args)
         wk.signals.done.connect(self._matrix_done)
         wk.signals.failed.connect(lambda e: self._failed("Không tạo được ma trận", e))
         self.pool.start(wk)
 
+    def _fetch_road_matrix(self):
+        """Bộ dữ liệu chưa có quãng đường thực: lấy từ OSRM (cần Internet) và lưu vào thư mục dữ liệu."""
+        if self.ds is None or self.matrix is not None or self.busy:
+            return
+        ds = self.ds
+        self._start(f"Đang lấy quãng đường thực từ OSRM cho {len(ds.location_ids())} địa điểm...")
+        wk = Worker(mxmod.road_matrix, ds, self.ed_osrm.text().strip())
+        wk.signals.done.connect(self._matrix_done)
+        wk.signals.failed.connect(self._road_failed)
+        self.pool.start(wk)
+
+    def _road_failed(self, err):
+        self._stop()
+        self.matrix = None
+        self.matrix_error = ("Chưa có quãng đường thực: cần Internet ở lần mở đầu tiên của bộ dữ liệu này. "
+                             "Kết nối mạng rồi bấm Tải lại (F5), hoặc nạp tệp travel_matrix.csv ở trang Quãng đường.")
+        self._log(f"Không lấy được quãng đường thực: {err}")
+        self.refresh_matrix_table()
+        self.refresh_overview()
+        self.toast(self.matrix_error, "err")
+
     def _matrix_done(self, m):
         self._stop()
+        self.matrix_error = ""
+        self._had_solutions = bool(self.solutions)
+        if self.ds is not None and m.source == "osrm" and mxmod.saved_road_matrix(self.ds) is None:
+            try:
+                m.save(self.ds.folder, self.ds)
+            except OSError:
+                pass
         self.matrix = m
         self.solutions = {}
         self.refresh_matrix_table()
         self.refresh_results()
         self.refresh_overview()
         self.statusBar().showMessage(f"Ma trận: {m.source_label}", 8000)
-        self.toast(f"Đã tạo ma trận: {m.source_label}. Các kết quả cũ đã được xóa vì ma trận thay đổi.")
+        had = bool(getattr(self, "_had_solutions", False))
+        self.toast(f"Đã có quãng đường: {m.source_label}." + (" Các kết quả cũ đã được xóa vì quãng đường thay đổi."
+                                                               if had else ""))
 
     def refresh_matrix_table(self):
         m = self.matrix
         if m is None:
-            self.lbl_matrix.setText("Chưa có ma trận. Chọn nguồn ở trên rồi bấm Tạo ma trận.")
+            self.lbl_matrix.setText(getattr(self, "matrix_error", "") or
+                                    "Chưa có quãng đường thực. Chọn nguồn ở trên rồi bấm Tạo ma trận.")
             repolish(self.lbl_matrix, "note")
             self.m_mx.set_df(pd.DataFrame())
             return
@@ -728,10 +747,10 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.m_mx.set_df(df)
         self.tbl_mx.resizeColumnsToContents()
         txt = (f"Nguồn: <b>{m.source_label}</b>. {len(m.ids)} địa điểm, "
-               f"{len(m.ids) * (len(m.ids) - 1)} cặp đi và đến")
-        if m.meta.get("circuity"):
-            txt += f", hệ số {m.meta.get('circuity')}, tốc độ {m.meta.get('speed_kmh')} km/h"
-        txt += "." + (" Chỉ là xấp xỉ, chưa phải đường thực." if m.is_estimate else "")
+               f"{len(m.ids) * (len(m.ids) - 1)} cặp đi và đến, quãng đường theo mạng đường"
+               + (f", lấy lúc {str(m.meta.get('created_utc'))[:10]}" if m.meta.get("created_utc") else "")
+               + ". Thời gian là thời gian chạy theo hồ sơ ô tô, chưa tính ùn tắc. "
+               "Dữ liệu bản đồ © OpenStreetMap contributors.")
         self.lbl_matrix.setText(txt)
         repolish(self.lbl_matrix, "warn" if m.is_estimate else "ok")
 
@@ -885,8 +904,9 @@ class MainWindow(ResultsMapMixin, QMainWindow):
             self.tabs.setCurrentIndex(2)
             return
         if self.matrix is None:
-            QMessageBox.information(self, APP_NAME, "Chưa có quãng đường giữa các điểm. Hãy tạo ở trang Quãng đường "
-                                                    "(bật Chế độ nâng cao).")
+            QMessageBox.information(self, APP_NAME, getattr(self, "matrix_error", "") or
+                                    "Chưa có quãng đường thực giữa các điểm. Kết nối Internet rồi bấm Tải lại (F5), "
+                                    "hoặc nạp tệp ở trang Quãng đường (bật Chế độ nâng cao).")
             self.tabs.setCurrentIndex(3)
             return
         try:
@@ -1024,11 +1044,10 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         v.setSpacing(10)
         row = QHBoxLayout()
         row.setSpacing(12)
-        self.seg_road = Segmented(["Ma trận đã lưu", "Đường thực OSRM"])
-        self.seg_road.setToolTip("Ma trận đã lưu: dùng ma trận trong thư mục dữ liệu, không có thì ước lượng (như "
-                                 "báo cáo).\nĐường thực OSRM: lấy quãng đường, thời gian theo mạng đường "
-                                 "OpenStreetMap cho mọi bộ (cần Internet lần đầu), lưu vào thư mục con "
-                                 "duong_thuc_osrm của từng bộ để lần sau chạy lại ra cùng số liệu.")
+        self.seg_road = Segmented(["Quãng đường đã lưu", "Lấy lại từ OSRM"])
+        self.seg_road.setToolTip("Quãng đường đã lưu: quãng đường thực OSRM trong thư mục từng bộ dữ liệu (như báo "
+                                 "cáo), không cần mạng.\nLấy lại từ OSRM: tải lại quãng đường thực cho mọi bộ (cần "
+                                 "Internet) và ghi đè bản đã lưu.")
         row.addWidget(self.seg_road)
         self.btn_bench = Button("Chạy thực nghiệm", "primary", "play")
         self.btn_bench.setToolTip("Chạy cả hai phương pháp trên dữ liệu gốc và 5 kịch bản S01–S05. Thời gian tính "
@@ -1333,20 +1352,15 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.refresh_data_tables()
         self.run_validation(silent=True)
         self._validated_for = str(folder)
-        # ma trận: dùng tệp có sẵn trong thư mục nếu phủ đủ địa điểm, nếu không tạo ước lượng
-        saved = mxmod.find_saved_matrix(ds)
-        m = None
-        if saved is not None:
-            try:
-                m = mxmod.load_csv(saved, ds)
-                self.ed_mfile.setText(str(saved))
-            except Exception:  # noqa: BLE001
-                m = None
-        if m is None:
-            try:
-                m = mxmod.build_estimate(ds, self.sp_circ.value(), self.sp_speed.value())
-            except Exception as exc:  # noqa: BLE001
-                self.toast(f"Chưa tạo được ma trận: {exc}", "err")
+        # quãng đường thực: tệp OSRM đã lưu trong thư mục dữ liệu; chưa có thì lấy từ OSRM ở luồng nền rồi lưu lại.
+        # Không dùng đường chim bay.
+        self.matrix_error = ""
+        m = mxmod.saved_road_matrix(ds)
+        if m is not None:
+            self.ed_mfile.setText(str(mxmod.find_saved_matrix(ds)))
+        elif not valmod.counts(self.issues or [])["ERROR"]:
+            # dữ liệu còn lỗi thì chưa lấy quãng đường (sửa dữ liệu xong, Tải lại sẽ lấy)
+            QTimer.singleShot(0, self._fetch_road_matrix)
         self.matrix = m
         self._sync_time_limit()
         self.refresh_matrix_table()

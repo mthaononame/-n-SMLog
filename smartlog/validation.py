@@ -9,6 +9,13 @@ from typing import List
 
 import validate_data as _tv1  # smartlog/vendor/validate_data.py
 
+# Cảnh báo W_FEAS_TIME của TV1 phải LẠC QUAN hơn quãng đường thực dùng để lập kế hoạch (chỉ cảnh báo khi đơn chắc
+# chắn không kịp). Thời gian OSRM là thời gian chạy tự do, có cặp điểm nhanh gấp đôi giả định cũ 1,3 x đường chim bay
+# ở 30 km/h; vì vậy ứng dụng đặt phép ước lượng thô thành đường chim bay ở 80 km/h (luôn nhanh hơn mọi tuyến OSRM
+# trên sáu bộ dữ liệu). Mã của TV1 giữ nguyên, chỉ đổi hai hằng số khi gọi từ ứng dụng.
+_tv1.ROAD_FACTOR = 1.0
+_tv1.AVG_SPEED_KMH = 80.0
+
 REPORT_HEADER = ["kich_ban", "muc_do", "file", "dong", "cot", "ma_loi", "noi_dung"]
 
 

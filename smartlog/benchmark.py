@@ -27,37 +27,22 @@ COLUMNS = {
     "nguon_ma_tran": "Nguồn ma trận", "he_so_duong_vong": "Hệ số đường vòng", "toc_do_tb_kmh": "Tốc độ TB (km/h)",
 }
 
-# Ma trận đường thực được lưu riêng trong thư mục con, không ghi đè travel_matrix.csv đang dùng của bộ dữ liệu.
-OSRM_SUBDIR = "duong_thuc_osrm"
-
-
 def matrix_for(ds, circuity: float = 1.35, speed_kmh: float = 25.0) -> mxmod.Matrix:
-    """Ma trận đã lưu trong thư mục dữ liệu (nếu có và khớp), nếu không thì ước lượng offline."""
-    p = mxmod.find_saved_matrix(ds)
-    if p is not None:
-        try:
-            return mxmod.load_csv(p, ds)
-        except Exception:  # noqa: BLE001
-            pass
-    return mxmod.build_estimate(ds, circuity, speed_kmh)
+    """Quãng đường thực của bộ dữ liệu (travel_matrix.csv OSRM đã lưu; chưa có thì lấy từ OSRM và lưu lại).
+    Không dùng ước lượng đường chim bay; hai tham số cũ được giữ để tương thích, không còn tác dụng."""
+    return mxmod.road_matrix(ds)
 
 
 def osrm_matrix_for(ds, refresh: bool = False, log: Optional[Callable[[str], None]] = None) -> mxmod.Matrix:
-    """Ma trận đường thực OSRM của bộ dữ liệu: dùng bản đã lưu ở thư mục con nếu có, nếu không thì gọi OSRM
-    (cần Internet) rồi lưu lại để lần sau và người khác chạy lại ra cùng số liệu."""
-    folder = Path(ds.folder) / OSRM_SUBDIR
-    p = folder / "travel_matrix.csv"
-    if p.is_file() and not refresh:
-        try:
-            m = mxmod.load_csv(p, ds)
-            if m.source == "osrm":
-                return m
-        except Exception:  # noqa: BLE001
-            pass
+    """Như matrix_for; refresh=True thì lấy lại từ OSRM (cần Internet) và ghi đè bản đã lưu."""
+    if not refresh:
+        m = mxmod.saved_road_matrix(ds)
+        if m is not None:
+            return m
     if log:
         log(f"  đang lấy quãng đường thực từ OSRM cho {len(ds.location_ids())} địa điểm...")
     m = mxmod.build_osrm(ds)
-    m.save(folder, ds)
+    m.save(ds.folder, ds)
     return m
 
 
@@ -86,8 +71,8 @@ def road_stats(ds, mx: mxmod.Matrix) -> dict:
 def run_benchmark(datasets: Iterable[Tuple[str, Path]], time_limit_s: Optional[int] = 10,
                   methods: Tuple[str, ...] = ("ff", "or"),
                   log: Optional[Callable[[str], None]] = None, road: str = "saved") -> pd.DataFrame:
-    """`road="saved"`: ma trận đã lưu trong thư mục dữ liệu, không có thì ước lượng (như báo cáo).
-    `road="osrm"`: ma trận đường thực OSRM cho mọi bộ (cần Internet lần đầu, sau đó dùng bản đã lưu).
+    """Mỗi bộ dùng quãng đường thực đã lưu trong thư mục dữ liệu (lấy từ OSRM nếu chưa có).
+    `road="osrm"`: lấy lại từ OSRM cho mọi bộ (cần Internet) và ghi đè bản đã lưu.
     `time_limit_s=None`: mỗi bộ dùng giới hạn đề xuất theo số đơn (recommended_time_limit)."""
     rows: List[dict] = []
     for name, folder in datasets:
@@ -101,9 +86,8 @@ def run_benchmark(datasets: Iterable[Tuple[str, Path]], time_limit_s: Optional[i
             continue
         if road == "osrm":
             try:
-                mx = osrm_matrix_for(ds, log=log)
+                mx = osrm_matrix_for(ds, refresh=True, log=log)
             except Exception as e:  # noqa: BLE001
-                # không trộn ma trận ước lượng vào bảng đường thực: báo rõ và dừng, để người dùng thử lại
                 raise RuntimeError(f"Không lấy được quãng đường thực cho {name}: {str(e).rstrip('.')}. Kiểm tra kết nối Internet "
                                    "rồi chạy lại; các bộ đã lấy xong được giữ lại, không phải tải lại.") from e
         else:

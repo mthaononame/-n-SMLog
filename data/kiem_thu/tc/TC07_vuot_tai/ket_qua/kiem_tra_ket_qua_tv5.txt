@@ -1,14 +1,14 @@
 [DAT] Khong co don bi giao lap
 [KHONG PHUC VU - CO LY DO] D11: Thiếu tải trọng: đơn 2.600 kg > tải trọng lớn nhất 2.500 kg của xe hợp lệ
 [DAT] Khong bo sot don (da doi chieu routes va unassigned)
+[DAT] V01: quay ve dung kho K01
+[DAT] V01: xuat phat dung kho quan ly K01
+[INFO] V01: 1964.70 kg; 6.87 m3
+[DAT] V01: ve kho truoc gio ket thuc ca
 [DAT] V02: quay ve dung kho K01
 [DAT] V02: xuat phat dung kho quan ly K01
-[INFO] V02: 2299.50 kg; 7.48 m3
+[INFO] V02: 1772.00 kg; 6.14 m3
 [DAT] V02: ve kho truoc gio ket thuc ca
-[DAT] V03: quay ve dung kho K02
-[DAT] V03: xuat phat dung kho quan ly K02
-[INFO] V03: 1437.20 kg; 5.53 m3
-[DAT] V03: ve kho truoc gio ket thuc ca
 
 ===== TONG KET =====
 So xe: 2 | So luot giao: 10 | Don khong phuc vu: 1

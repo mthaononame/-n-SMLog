@@ -110,7 +110,7 @@ def export_all(ds: Dataset, sols: List[Solution], folder, map_html: Optional[str
             ["Bộ dữ liệu", ds.name], ["Thư mục", str(ds.folder)],
             ["Nguồn ma trận", matrix.source_label if matrix is not None else ""],
             ["Thời điểm xuất", datetime.now().strftime("%d/%m/%Y %H:%M")],
-            ["Ghi chú", "Chi phí là giả định thử nghiệm; ma trận ước lượng không phải dữ liệu đường thực."],
+            ["Ghi chú", "Chi phí là giả định thử nghiệm; quãng đường, thời gian theo mạng đường OSRM (© OpenStreetMap contributors), thời gian chưa tính ùn tắc."],
         ], columns=["Mục", "Giá trị"])
         info.to_excel(xw, sheet_name="Thong_tin", index=False)
         kpi_df(ds, sols).to_excel(xw, sheet_name="KPI", index=False)

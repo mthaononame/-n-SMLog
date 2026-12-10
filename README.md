@@ -45,9 +45,9 @@ Thanh tiêu đề luôn hiện tiến trình 4 bước Dữ liệu, Kiểm tra, 
 | Bản đồ | Kho, điểm giao (số là thứ tự ghé), tuyến theo màu từng xe; nút Google Maps mở chỉ đường cho tài xế |
 | Dữ liệu | Xem kho, xe, đơn hàng; nhập từ Excel. Sửa dữ liệu bằng Excel rồi bấm **Tải lại** (F5) |
 | Kiểm tra dữ liệu (nâng cao) | Chạy `validate_data.py` của TV1: ERROR (phải sửa), WARNING (có thể không giao hết), INFO. Có ERROR thì không lập kế hoạch |
-| Quãng đường (nâng cao) | Ước lượng offline (hệ số 1,35; 25 km/h), **OSRM theo đường thực** (cần Internet) hoặc nạp `travel_matrix.csv` của TV4. Lưu ma trận để dùng lần sau |
+| Quãng đường (nâng cao) | Quãng đường, thời gian **theo đường thực OSRM**. Sáu bộ dữ liệu có sẵn đã kèm ma trận đường thực nên chạy không cần mạng; bộ dữ liệu mới được lấy từ OSRM ở lần mở đầu (cần Internet) rồi lưu vào thư mục dữ liệu. Có thể nạp `travel_matrix.csv` đường thực; tệp ước lượng đường chim bay không được dùng |
 | Thuật toán (nâng cao) | Chọn First-Fit (phương án cơ sở) và/hoặc OR-Tools; giới hạn thời gian giải, chiến lược tìm kiếm; thử độ nhạy chi phí F, c mà không sửa dữ liệu gốc |
-| So sánh phương án (nâng cao) | Bảng KPI và biểu đồ của kế hoạch đang mở; **Thực nghiệm mọi bộ dữ liệu**: chạy First-Fit và OR-Tools trên dữ liệu gốc và S01–S05 với *Ma trận đã lưu* hoặc *Đường thực OSRM* (lấy và lưu ma trận vào thư mục con `duong_thuc_osrm` của từng bộ, báo hệ số đường vòng và tốc độ thực tế), lưu bảng CSV |
+| So sánh phương án (nâng cao) | Bảng KPI và biểu đồ của kế hoạch đang mở; **Thực nghiệm mọi bộ dữ liệu**: chạy First-Fit và OR-Tools trên dữ liệu gốc và S01–S05 với *Quãng đường đã lưu* hoặc *Lấy lại từ OSRM* (cần Internet, ghi đè ma trận đã lưu của từng bộ), báo hệ số đường vòng và tốc độ trung bình của ma trận, lưu bảng CSV |
 
 Nút **Xuất kết quả** (Ctrl+E) ghi ra một thư mục:
 
@@ -61,8 +61,8 @@ Nút **Xuất kết quả** (Ctrl+E) ghi ra một thư mục:
 
 Bộ dữ liệu có sẵn (chọn ở ô *Bộ dữ liệu* trên thanh công cụ):
 
-- `data/du_lieu_goc`: 2 kho, 4 xe, 10 đơn, kèm ma trận ước lượng của TV4;
-- `data/scenarios/S01` … `S05`: năm kịch bản của TV1 (bình thường, nhu cầu cao, hạn giao gấp, giới hạn kho, thiếu năng lực).
+- `data/du_lieu_goc`: 2 kho, 4 xe, 10 đơn, kèm ma trận đường thực OSRM (`travel_matrix.csv`); ma trận ước lượng cũ của TV4 để ở `ma_tran_uoc_luong_cu/` chỉ để đối chiếu;
+- `data/scenarios/S01` … `S05`: năm kịch bản của TV1 (bình thường, nhu cầu cao, hạn giao gấp, giới hạn kho, thiếu năng lực), mỗi bộ kèm ma trận đường thực OSRM.
 - `data/kiem_thu/`: 45 bộ kiểm thử mở rộng sinh tự động bằng `smartlog/testgen.py` (mô tả ở `mo_ta_kiem_thu.csv`), mở bằng *Mở thư mục dữ liệu...*:
   - `Q01`–`Q06`: 1, 5, 50, 100, 200, 300 đơn;
   - `B01`–`B13`: tình huống biên (đúng bằng tải trọng, khung giờ 15 phút, ca 3 giờ, đội xe nhiều loại, kho không có xe, ngoại thành, quá tải buổi sáng...);
@@ -129,7 +129,7 @@ Các tệp trong `smartlog/vendor/`:
 
 ## 6. Lưu ý khi dùng thực tế
 
-- **Ma trận ước lượng** chỉ là xấp xỉ. Trước khi dùng kết quả cho vận hành, tạo ma trận **OSRM** (tab 4) rồi lưu lại.
+- Quãng đường lấy theo **đường thực OSRM**; **thời gian** là thời gian chạy tự do của ô tô (trung bình khoảng 48–50 km/h), chưa tính ùn tắc. Trên bộ gốc, nhân thời gian đi với 1,5 hoặc 2 vẫn cho cùng kế hoạch 2 xe, không đơn trễ (báo cáo, Bảng 6.9).
 - Hồ sơ OSRM công cộng là **ô tô**: chưa xét đường cấm tải, giờ cấm tải. Cần đối chiếu các trục chính với quy định của thành phố.
 - Máy chủ OSRM công cộng `router.project-osrm.org` chỉ dành cho thử nghiệm, có giới hạn tần suất. Khi dùng lâu dài nên tự dựng máy chủ OSRM và nhập địa chỉ vào tab 4.
 - **Chi phí** 800.000 VND/xe/ca và 12.000 VND/km là giả định thử nghiệm. Sửa theo thực tế trong `vehicles.csv`.

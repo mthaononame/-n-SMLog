@@ -83,8 +83,20 @@ def set_col(header, rows, column, value, only=None):
     return out
 
 
+_BASE_ROAD = {}
+
+
+def base_road():
+    """Quãng đường thực của bộ gốc (travel_matrix.csv OSRM đã lưu); các TC dùng chung địa điểm với bộ gốc."""
+    if not _BASE_ROAD:
+        bds = load_dataset(BASE, "Gốc")
+        _BASE_ROAD["ds"], _BASE_ROAD["mx"] = bds, matrix.road_matrix(bds)
+    return _BASE_ROAD["ds"], _BASE_ROAD["mx"]
+
+
 def solve_and_check(ds, folder: Path):
-    mx = matrix.build_estimate(ds)
+    bds, bmx = base_road()
+    mx = matrix.remap_by_location(ds, bds, bmx)
     sol = solve_ortools(ds, mx, recommended_time_limit(len(ds.orders)))
     res = folder / "ket_qua"
     res.mkdir(parents=True, exist_ok=True)

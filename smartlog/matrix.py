@@ -1,8 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Ma trận khoảng cách và thời gian.
+"""Ma trận khoảng cách và thời gian theo mạng đường thực.
 
-Dùng nguyên bản thư viện của TV4: travel_lookup.TravelMatrix (lưu trữ, tra cứu) và các nguồn dữ liệu trong
-build_travel_matrix.py (EstimateProvider: Haversine x hệ số đường vòng; OSRMProvider: mạng đường thực).
+Dùng nguyên bản thư viện của TV4: travel_lookup.TravelMatrix (lưu trữ, tra cứu) và OSRMProvider trong
+build_travel_matrix.py (quãng đường, thời gian theo mạng đường OpenStreetMap). Ứng dụng KHÔNG dùng khoảng cách
+đường chim bay để lập kế hoạch: mỗi bộ dữ liệu có sẵn travel_matrix.csv lấy từ OSRM; bộ dữ liệu mới thì lấy từ
+OSRM ở lần mở đầu tiên (cần Internet) rồi lưu lại, các lần sau chạy không cần mạng và ra cùng số liệu.
+Hàm build_estimate chỉ còn để đối chiếu trong kiểm thử, không được giao diện dùng.
 """
 from __future__ import annotations
 
@@ -151,6 +154,69 @@ def load_csv(path, ds: Optional[Dataset] = None) -> Matrix:
     if ds is not None:
         m.check_covers(ds)
     return m
+
+
+class NoRoadMatrix(Exception):
+    """Chưa có quãng đường thực cho bộ dữ liệu và không lấy được từ OSRM."""
+
+
+def saved_road_matrix(ds: Dataset) -> Optional[Matrix]:
+    """travel_matrix.csv trong thư mục dữ liệu nếu là quãng đường thực (OSRM, Google) và phủ đủ địa điểm.
+    Tệp ước lượng đường chim bay bị bỏ qua."""
+    p = find_saved_matrix(ds)
+    if p is None:
+        return None
+    try:
+        m = load_csv(p, ds)
+    except Exception:  # noqa: BLE001
+        return None
+    return None if (m.is_estimate or m.source in ("", "hon_hop")) else m
+
+
+def road_matrix(ds: Dataset, base_url: str = DEFAULT_OSRM_URL, save: bool = True, timeout: float = 30.0) -> Matrix:
+    """Quãng đường thực của bộ dữ liệu: bản đã lưu nếu có, nếu không thì lấy từ OSRM và lưu vào thư mục dữ liệu."""
+    m = saved_road_matrix(ds)
+    if m is not None:
+        return m
+    try:
+        m = build_osrm(ds, base_url, timeout)
+    except Exception as exc:  # noqa: BLE001
+        raise NoRoadMatrix(
+            "Chưa có quãng đường thực cho bộ dữ liệu này và không lấy được từ máy chủ OSRM "
+            f"({str(exc).rstrip('.')}). Kết nối Internet rồi mở lại bộ dữ liệu, hoặc nạp tệp travel_matrix.csv "
+            "đường thực ở trang Quãng đường.") from exc
+    if save:
+        try:
+            m.save(ds.folder, ds)
+        except OSError:
+            pass
+    return m
+
+
+def remap_by_location(ds: Dataset, src_ds: Dataset, src: Matrix) -> Matrix:
+    """Ma trận cho ds lấy từ ma trận đường thực src của src_ds, khi mọi địa điểm của ds trùng tọa độ một địa điểm
+    của src_ds (ví dụ các trường hợp kiểm thử TC sao từ bộ gốc, đơn thử đặt cùng chỗ với D05)."""
+    key = lambda la, lo: (round(float(la), 6), round(float(lo), 6))  # noqa: E731
+    where = {}
+    for d in src_ds.depots.values():
+        where.setdefault(key(d.lat, d.lon), d.id)
+    for o in src_ds.orders:
+        where.setdefault(key(o.lat, o.lon), o.id)
+    locs = _locations_df(ds)
+    try:
+        pick = [src.index[where[key(r.vi_do, r.kinh_do)]] for r in locs.itertuples()]
+    except KeyError as exc:
+        raise MatrixMismatch("Có địa điểm không trùng tọa độ với bộ dữ liệu gốc; cần lấy quãng đường từ OSRM.") from exc
+    dist = src.dist_m[np.ix_(pick, pick)].astype(float)
+    dur = src.time_s[np.ix_(pick, pick)].astype(float)
+    np.fill_diagonal(dist, 0)
+    np.fill_diagonal(dur, 0)
+    n = len(pick)
+    meta = dict(src.meta)
+    meta["remap_from"] = str(getattr(src_ds, "folder", ""))
+    tm = tl.TravelMatrix(locs["ma_vi_tri"].tolist(), dist, dur, sources=np.full((n, n), src.source, dtype=object),
+                         locations=locs, meta=meta)
+    return Matrix(tm, src.source, meta)
 
 
 def find_saved_matrix(ds: Dataset) -> Optional[Path]:

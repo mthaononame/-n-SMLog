@@ -106,7 +106,7 @@ Mã thoát: `0` không có ERROR, `1` có ERROR, `2` không tìm thấy dữ li�
 
 - S05 là ví dụ điển hình: **0 ERROR**, có WARNING `W_FEAS_*`. Đây là dữ liệu đúng, chỉ là năng lực vận chuyển không đủ.
 - Các cảnh báo `W_FEAS_FLEET_*` giả định mỗi xe chạy **một chuyến**. Nếu thuật toán cho phép xe chạy nhiều chuyến trong ca thì cảnh báo này chỉ mang tính tham khảo.
-- `W_FEAS_TIME` dùng ước lượng thô (đường chim bay × 1,3, 30 km/h) để tránh phụ thuộc ma trận đường đi; con số có thể chỉnh ở đầu `validate_data.py`.
+- `W_FEAS_TIME` dùng ước lượng thô theo đường chim bay để tránh phụ thuộc ma trận; phép ước lượng phải lạc quan hơn quãng đường thực. Chương trình gốc dùng × 1,3 ở 30 km/h; khi chạy trong ứng dụng dùng × 1,0 ở 80 km/h vì thời gian OSRM có cặp điểm nhanh gần gấp đôi mức cũ (đặt trong `smartlog/validation.py`).
 - Validator cũng đối chiếu danh sách cột với `giai_thich_cot.csv` (nếu tìm thấy) để phát hiện tài liệu lệch với dữ liệu.
 
 Kiểm thử validator: `python -m unittest tests.test_validate_data -v`.

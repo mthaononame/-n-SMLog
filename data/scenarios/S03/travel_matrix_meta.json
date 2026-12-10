@@ -1,0 +1,150 @@
+{
+  "server": "https://router.project-osrm.org",
+  "profile": "driving",
+  "n_requests": 1,
+  "max_coords": 100,
+  "annotations": "duration,distance",
+  "max_snap_m": 80.9,
+  "snap_warnings": [],
+  "location_snap": [
+    {
+      "ma": "K01",
+      "khoang_cach_den_duong_m": 3.2,
+      "ten_duong": "Hẻm 49 Nhiêu Tứ"
+    },
+    {
+      "ma": "K02",
+      "khoang_cach_den_duong_m": 36.0,
+      "ten_duong": ""
+    },
+    {
+      "ma": "D01",
+      "khoang_cach_den_duong_m": 7.4,
+      "ten_duong": "Song Hành Võ Nguyên Giáp"
+    },
+    {
+      "ma": "D02",
+      "khoang_cach_den_duong_m": 51.2,
+      "ten_duong": "Phan Bội Châu"
+    },
+    {
+      "ma": "D03",
+      "khoang_cach_den_duong_m": 23.2,
+      "ten_duong": "Đường số 5"
+    },
+    {
+      "ma": "D04",
+      "khoang_cach_den_duong_m": 23.6,
+      "ten_duong": "Đường N4"
+    },
+    {
+      "ma": "D05",
+      "khoang_cach_den_duong_m": 39.9,
+      "ten_duong": "Hoàng Văn Thái"
+    },
+    {
+      "ma": "D06",
+      "khoang_cach_den_duong_m": 0.2,
+      "ten_duong": ""
+    },
+    {
+      "ma": "D07",
+      "khoang_cach_den_duong_m": 16.2,
+      "ten_duong": ""
+    },
+    {
+      "ma": "D08",
+      "khoang_cach_den_duong_m": 4.2,
+      "ten_duong": ""
+    },
+    {
+      "ma": "D09",
+      "khoang_cach_den_duong_m": 3.6,
+      "ten_duong": ""
+    },
+    {
+      "ma": "D10",
+      "khoang_cach_den_duong_m": 0.0,
+      "ten_duong": "Đường vào Ga T3"
+    },
+    {
+      "ma": "D11",
+      "khoang_cach_den_duong_m": 34.9,
+      "ten_duong": ""
+    },
+    {
+      "ma": "D12",
+      "khoang_cach_den_duong_m": 48.2,
+      "ten_duong": "Lê Quang Sung"
+    },
+    {
+      "ma": "D13",
+      "khoang_cach_den_duong_m": 28.1,
+      "ten_duong": "Đường Kênh Tân Hóa"
+    },
+    {
+      "ma": "D14",
+      "khoang_cach_den_duong_m": 5.2,
+      "ten_duong": "Sư Vạn Hạnh"
+    },
+    {
+      "ma": "D15",
+      "khoang_cach_den_duong_m": 50.0,
+      "ten_duong": ""
+    },
+    {
+      "ma": "D16",
+      "khoang_cach_den_duong_m": 6.9,
+      "ten_duong": "Hẻm 611 Điện Biên Phủ"
+    },
+    {
+      "ma": "D17",
+      "khoang_cach_den_duong_m": 72.7,
+      "ten_duong": ""
+    },
+    {
+      "ma": "D18",
+      "khoang_cach_den_duong_m": 38.1,
+      "ten_duong": ""
+    },
+    {
+      "ma": "D19",
+      "khoang_cach_den_duong_m": 40.1,
+      "ten_duong": ""
+    },
+    {
+      "ma": "D20",
+      "khoang_cach_den_duong_m": 13.0,
+      "ten_duong": ""
+    },
+    {
+      "ma": "D21",
+      "khoang_cach_den_duong_m": 48.1,
+      "ten_duong": "Đặng Văn Sâm"
+    },
+    {
+      "ma": "D22",
+      "khoang_cach_den_duong_m": 2.2,
+      "ten_duong": "Lê Văn Ninh"
+    },
+    {
+      "ma": "D23",
+      "khoang_cach_den_duong_m": 80.9,
+      "ten_duong": ""
+    },
+    {
+      "ma": "D24",
+      "khoang_cach_den_duong_m": 23.2,
+      "ten_duong": "Đường số 5"
+    },
+    {
+      "ma": "D25",
+      "khoang_cach_den_duong_m": 51.2,
+      "ten_duong": "Phan Bội Châu"
+    }
+  ],
+  "provider": "osrm",
+  "created_by": "Smart Logistics App",
+  "created_utc": "2026-12-10T01:57:10+00:00",
+  "n_locations": 27
+}

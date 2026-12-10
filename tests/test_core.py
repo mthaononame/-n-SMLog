@@ -22,8 +22,11 @@ TL = 3  # giây cho OR-Tools trong kiểm thử
 
 
 def ds_mx(folder):
+    """Bộ dữ liệu và quãng đường thực OSRM đã lưu trong thư mục (không gọi mạng)."""
     ds = load_dataset(folder)
-    return ds, matrix.build_estimate(ds)
+    m = matrix.saved_road_matrix(ds)
+    assert m is not None, f"Thiếu travel_matrix.csv đường thực trong {folder}"
+    return ds, m
 
 
 class TestData(unittest.TestCase):
@@ -46,12 +49,34 @@ class TestData(unittest.TestCase):
         for s, k in expect.items():
             self.assertEqual(load_dataset(SCEN[s]).totals()["kmin"], k, s)
 
-    def test_matrix_estimate_matches_tv4_file(self):
+    def test_every_dataset_has_road_matrix(self):
+        """Mỗi bộ dữ liệu có sẵn quãng đường thực OSRM, phủ đủ địa điểm; ứng dụng không dùng đường chim bay."""
+        for f in [DATA / "du_lieu_goc", *SCEN.values()]:
+            ds = load_dataset(f)
+            m = matrix.saved_road_matrix(ds)
+            self.assertIsNotNone(m, f)
+            self.assertEqual(m.source, "osrm", f)
+            self.assertFalse(m.is_estimate, f)
         ds = load_dataset(DATA / "du_lieu_goc")
-        a = matrix.build_estimate(ds)
-        b = matrix.load_csv(DATA / "du_lieu_goc" / "travel_matrix.csv", ds)
-        for x, y in (("K01", "D02"), ("D05", "K02"), ("D09", "D10")):
-            self.assertAlmostEqual(a.km(x, y), b.km(x, y), delta=0.002)
+        m = matrix.saved_road_matrix(ds)
+        self.assertAlmostEqual(m.km("K01", "D02"), 4.623, places=3)   # ví dụ trong báo cáo
+
+    def test_estimate_file_is_not_used(self):
+        """Tệp ma trận ước lượng (đường chim bay) trong thư mục dữ liệu bị bỏ qua, không được dùng lập kế hoạch."""
+        import shutil
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "goc"
+            shutil.copytree(DATA / "du_lieu_goc", folder)
+            ds = load_dataset(folder)
+            matrix.build_estimate(ds).save(folder, ds)
+            self.assertIsNone(matrix.saved_road_matrix(ds))
+
+    def test_tc_matrix_remapped_from_base(self):
+        """Đơn thử đặt cùng chỗ với D05 dùng đúng quãng đường thực của D05 (các trường hợp TC)."""
+        base = load_dataset(DATA / "du_lieu_goc")
+        bm = matrix.saved_road_matrix(base)
+        m = matrix.remap_by_location(base, base, bm)
+        self.assertAlmostEqual(m.km("K01", "D05"), bm.km("K01", "D05"), places=3)
 
     def test_excel_import(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -85,7 +110,7 @@ class TestOrTools(unittest.TestCase):
         self.assertEqual(k["so_xe"], 2)
         self.assertEqual(k["ty_le_dung_han"], 100.0)
         loads = sorted(round(r.load_kg, 1) for r in s.routes)
-        self.assertEqual(loads, [1437.2, 2299.5])   # trùng tải theo xe trong báo cáo kiểm thử của TV5
+        self.assertAlmostEqual(k["tong_km"], 82.15, delta=0.6)   # Bảng 6.8, quãng đường thực OSRM
 
     def test_all_scenarios_feasible_and_checked(self):
         for name, f in SCEN.items():
@@ -162,25 +187,23 @@ class TestBenchmarkAndSheet(unittest.TestCase):
         self.assertEqual(recommended_time_limit(99), 30)
         self.assertEqual(recommended_time_limit(100), 120)
 
-    def test_benchmark_osrm_uses_saved_road_matrix(self):
-        """Chế độ đường thực dùng ma trận OSRM đã lưu (không gọi mạng) và báo hệ số đường vòng, tốc độ của ma trận."""
+    def test_benchmark_uses_saved_road_matrix(self):
+        """Thực nghiệm dùng quãng đường thực đã lưu (không gọi mạng) và báo hệ số đường vòng, tốc độ của ma trận."""
         import shutil
-        import tempfile
-        from smartlog.benchmark import OSRM_SUBDIR, road_stats, run_benchmark
+        from smartlog.benchmark import road_stats, run_benchmark
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "goc"
             shutil.copytree(DATA / "du_lieu_goc", folder)
             ds = load_dataset(folder, "goc")
             m = matrix.build_estimate(ds, 1.4, 30.0)
             m.source = "osrm"  # giả lập một ma trận đường thực đã tải về trước
-            m.save(folder / OSRM_SUBDIR, ds)
+            m.save(folder, ds)
             self.assertAlmostEqual(road_stats(ds, m)["he_so_duong_vong"], 1.4, places=2)
-            df = run_benchmark([("goc", folder)], time_limit_s=TL, road="osrm")
+            df = run_benchmark([("goc", folder)], time_limit_s=TL)
             self.assertEqual(len(df), 2)
             self.assertTrue((df["he_so_duong_vong"].round(2) == 1.4).all())
             self.assertTrue((df["toc_do_tb_kmh"].round(0) == 30).all())
             self.assertTrue((df[df["phuong_phap"] == "OR-Tools"]["kiem_tra"] == "Đạt").all())
-
 
 
 class TestExtendedScenarios(unittest.TestCase):

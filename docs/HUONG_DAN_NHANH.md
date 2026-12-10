@@ -35,9 +35,9 @@ Phần mềm giúp bạn chia đơn hàng trong ngày cho các xe, sắp thứ t
 Bật công tắc **Chế độ nâng cao** ở góc dưới thanh bên để thấy thêm:
 
 - **Kiểm tra dữ liệu**: bảng lỗi và cảnh báo chi tiết.
-- **Quãng đường**: lấy quãng đường theo đường thực (OSRM) thay cho ước tính đường chim bay.
+- **Quãng đường**: xem quãng đường, thời gian theo đường thực (OSRM) giữa mọi cặp điểm; lấy lại từ OSRM khi dữ liệu thay đổi (cần Internet).
 - **Thuật toán**: chọn First-Fit hoặc OR-Tools, thời gian tính (mặc định tự chọn theo số đơn), thử thay đổi chi phí.
-- **So sánh phương án**: bảng chỉ số và biểu đồ giữa các cách xếp; chạy thử trên mọi bộ dữ liệu, với quãng đường đã lưu hoặc theo đường thực (OSRM, cần Internet).
+- **So sánh phương án**: bảng chỉ số và biểu đồ giữa các cách xếp; chạy thử trên mọi bộ dữ liệu với quãng đường thực đã lưu, hoặc lấy lại từ OSRM (cần Internet).
 
 ## Phím tắt
 
