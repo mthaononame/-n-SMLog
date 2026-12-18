@@ -35,6 +35,37 @@ try:
 except Exception:  # noqa: BLE001
     HAS_WEB = False
 
+_TILE_INTERCEPTOR = None
+
+
+def _install_tile_headers(profile):
+    """Trang bản đồ chạy từ tệp cục bộ nên không có Referer; máy chủ tile.openstreetmap.org từ chối các yêu cầu
+    như vậy (ô bản đồ xám). Gắn Referer và User-Agent riêng của ứng dụng cho các yêu cầu ô bản đồ."""
+    global _TILE_INTERCEPTOR
+    try:
+        from PyQt5.QtWebEngineCore import QWebEngineUrlRequestInterceptor
+    except Exception:  # noqa: BLE001
+        return
+
+    class _TileHeaders(QWebEngineUrlRequestInterceptor):
+        def interceptRequest(self, info):  # noqa: N802
+            host = info.requestUrl().host()
+            if host.endswith("openstreetmap.org") or host.endswith("cartocdn.com"):
+                info.setHttpHeader(b"Referer", b"https://github.com/mthaononame/-n-smlog")
+                info.setHttpHeader(b"User-Agent",
+                                   b"SmartLogisticsApp/1.0 (+https://github.com/mthaononame/-n-smlog)")
+
+    if _TILE_INTERCEPTOR is None:
+        _TILE_INTERCEPTOR = _TileHeaders()
+    try:
+        if hasattr(profile, "setUrlRequestInterceptor"):
+            profile.setUrlRequestInterceptor(_TILE_INTERCEPTOR)
+        else:
+            profile.setRequestInterceptor(_TILE_INTERCEPTOR)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 PROVIDERS = [("OpenStreetMap", "osm"), ("Google Maps", "google")]
 PROVIDER_NAME = {"osm": "OpenStreetMap và OSRM", "google": "Google Maps"}
 
@@ -116,18 +147,11 @@ class VehicleCard(HoverCard):
 
         mt = QHBoxLayout()
         mt.setSpacing(26)
-        for val, lab in ((f"{fmt_hhmm(route.depart)}–{fmt_hhmm(route.back)}", "rời kho, về kho"),
-                         (str(len(route.orders)), "điểm giao"), (_n(route.km), "km"),
-                         (_n(route.cost / 1e6, 2), "triệu đồng")):
-            col = QVBoxLayout()
-            col.setSpacing(0)
+        for val in (f"{fmt_hhmm(route.depart)}–{fmt_hhmm(route.back)}", f"{len(route.orders)} điểm",
+                    f"{_n(route.km)} km", f"{_n(route.cost / 1e6, 2)} tr"):
             a = QLabel(val)
             a.setFont(qfont(12.5, 600))
-            b = QLabel(lab)
-            b.setObjectName("faint")
-            col.addWidget(a)
-            col.addWidget(b)
-            mt.addLayout(col)
+            mt.addWidget(a)
         mt.addStretch(1)
         v.addLayout(mt)
         v.addWidget(RouteStrip(route_stops(route, set(late)), color))
@@ -170,12 +194,8 @@ class ResultsMapMixin:
         lay.setSpacing(12)
         top = QHBoxLayout()
         top.setSpacing(10)
-        lab = QLabel("Phương án")
-        lab.setObjectName("muted")
-        top.addWidget(lab)
-        self._adv_widgets.append(lab)
-        self.cb_sol = QComboBox()
-        self._adv_widgets.append(self.cb_sol)
+        self.cb_sol = QComboBox()      # giữ để chọn kế hoạch nội bộ, không hiện trên giao diện
+        self.cb_sol.hide()
         self.cb_sol.setMinimumWidth(220)
         self.cb_sol.currentIndexChanged.connect(lambda _=None: self.show_solution())
         top.addWidget(self.cb_sol)
@@ -235,6 +255,7 @@ class ResultsMapMixin:
         self.sum_lay.addWidget(self.lbl_unused)
         h2 = QLabel("Đơn chưa giao được")
         h2.setObjectName("section")
+        self.h_un = h2
         self.sum_lay.addWidget(h2)
         self.lbl_un = QLabel("")
         self.lbl_un.setWordWrap(True)
@@ -406,19 +427,10 @@ class ResultsMapMixin:
                         "ok" if not bad else "err")
 
         # câu kết luận dễ hiểu
-        adv = self.sw_adv.isChecked()
-        lead = f"<b>{s.method}</b>: " if adv else ""
-        parts = [f"{lead}Cần <b>{k['so_xe']}</b> xe, giao <b>{k['don_da_giao']}/{k['so_don']}</b> đơn"]
-        parts.append("tất cả đúng giờ khách nhận" if k["don_tre"] == 0 else f"<b>{k['don_tre']}</b> đơn dự kiến trễ")
-        if k["don_chua_phuc_vu"]:
-            parts.append(f"<b>{k['don_chua_phuc_vu']}</b> đơn chưa giao được (lý do và cách xử lý ở cuối trang)")
-        msg = ", ".join(parts) + "."
-        if bad:
-            msg += f" Kế hoạch vi phạm {len(bad)} điều kiện, xem tab Kiểm tra điều kiện ở chế độ Chi tiết."
-        if s.notes:
-            msg += f"<br>{' '.join(s.notes)}"
-        self.lbl_sol.setText(msg)
-        repolish(self.lbl_sol, "ok" if (not bad and k["don_tre"] == 0 and k["don_chua_phuc_vu"] == 0) else "warn")
+        # chỉ hiện thông báo khi kế hoạch có vi phạm; số liệu bình thường đã có trên dải chỉ số
+        self.lbl_sol.setText(f"Kế hoạch vi phạm {len(bad)} điều kiện." if bad else "")
+        repolish(self.lbl_sol, "err")
+        self.lbl_sol.setVisible(bool(bad))
 
         colors = vehicle_colors(ds)
         routes = {r.vehicle: r for r in s.routes}
@@ -430,24 +442,15 @@ class ResultsMapMixin:
             self.card_grid.addWidget(card, i // 2, i % 2)
         for c in range(2):
             self.card_grid.setColumnStretch(c, 1)
-        if unused:
-            self.lbl_unused.setText("Xe không cần dùng hôm nay (không tốn chi phí): " +
-                                    ", ".join(f"{v.id} (kho {v.depot})" for v in unused) + ".")
-        self.lbl_unused.setVisible(bool(unused))
+        self.lbl_unused.setVisible(False)
 
         raw = unassigned_df(ds, s)
         un = pd.DataFrame({"ma_don": raw["ma_don"], "ten_khach_hang": raw["ten_khach_hang"],
                            "khoi_luong_kg": [f"{_n(x)} kg" if x != "" else "" for x in raw["khoi_luong_kg"]],
                            "ly_do": raw["ly_do"], "goi_y": [advice(str(x)) for x in raw["ly_do"]]})
-        if len(un):
-            self.lbl_un.setText(f"{len(un)} đơn không xếp được vào xe nào mà vẫn giữ đủ điều kiện (tải trọng, giờ "
-                                "nhận, kho được giao). Cột Cách xử lý gợi ý việc cần làm cho từng đơn.")
-            repolish(self.lbl_un, "warn")
-            self.tbl_un.show()
-        else:
-            self.lbl_un.setText("Mọi đơn đều được xếp xe.")
-            repolish(self.lbl_un, "ok")
-            self.tbl_un.hide()
+        self.lbl_un.hide()
+        self.h_un.setVisible(bool(len(un)))
+        self.tbl_un.setVisible(bool(len(un)))
         self.m_un.set_df(un)
         fit_columns(self.tbl_un, 330)
         self.tbl_un.resizeRowsToContents()
@@ -609,7 +612,7 @@ class ResultsMapMixin:
         self.cb_map_sol.currentIndexChanged.connect(lambda _=None: (self._fill_map_vehicles(), self.refresh_map()))
         row.addWidget(self.cb_map_sol, 1)
         pl.addWidget(roww)
-        self._adv_widgets.append(roww)
+        roww.hide()
         self.btn_fetch = Button("Lấy đường đi thực tế", "accent", "route")
         self.btn_fetch.align_left = True
         self.btn_fetch.setToolTip("Vẽ tuyến theo mạng đường thật và lấy chỉ dẫn từng bước cho mọi xe")
@@ -642,6 +645,7 @@ class ResultsMapMixin:
         w.addWidget(panel)
         if HAS_WEB:
             self.web = QWebEngineView()
+            _install_tile_headers(self.web.page().profile())
             st = self.web.settings()
             st.setAttribute(QWebEngineSettings.LocalContentCanAccessRemoteUrls, True)
             st.setAttribute(QWebEngineSettings.LocalContentCanAccessFileUrls, True)

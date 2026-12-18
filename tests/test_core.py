@@ -174,8 +174,11 @@ class TestBenchmarkAndSheet(unittest.TestCase):
         ds, mx = ds_mx(DATA / "du_lieu_goc")
         s = solve_ortools(ds, mx, TL)
         html = build_sheets_html(ds, s)
-        self.assertEqual(html.count('class="sheet"'), len(s.routes))
+        # mỗi xe một lệnh vận chuyển; mỗi đơn một phiếu giao hàng có ô ký người nhận
+        self.assertEqual(html.count('class="page lvc"'), len(s.routes))
+        self.assertEqual(html.count("PHIẾU GIAO HÀNG"), len(s.assigned))
         for o in s.assigned:
+            self.assertIn(f"PGH-", html)
             self.assertIn(o, html)
 
     def test_recommended_time_limit(self):

@@ -47,7 +47,15 @@ def build_map(ds: Dataset, sol: Optional[Solution] = None, road_geometry: bool =
     lats = [d.lat for d in ds.depots.values()] + [o.lat for o in ds.orders]
     lons = [d.lon for d in ds.depots.values()] + [o.lon for o in ds.orders]
     m = folium.Map(location=[sum(lats) / len(lats), sum(lons) / len(lons)], zoom_start=12, control_scale=True,
-                   tiles="OpenStreetMap")
+                   tiles=None)
+    # Nền bản đồ: CARTO Voyager (dữ liệu OpenStreetMap) mặc định vì không đòi Referer như máy chủ tile.openstreetmap.org
+    # (trang chạy từ tệp cục bộ không gửi Referer nên OSM trả ô xám); OSM gốc vẫn chọn được ở góc phải.
+    folium.TileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+                     attr="&copy; OpenStreetMap contributors &copy; CARTO", name="Bản đồ đường phố",
+                     subdomains="abcd", max_zoom=20, control=True).add_to(m)
+    folium.TileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                     attr="&copy; OpenStreetMap contributors", name="OpenStreetMap", max_zoom=19,
+                     control=True, show=False).add_to(m)
     m.fit_bounds([[min(lats), min(lons)], [max(lats), max(lons)]], padding=(20, 20))
     colors = vehicle_colors(ds)
     seqno = {}
@@ -116,18 +124,6 @@ def build_map(ds: Dataset, sol: Optional[Solution] = None, road_geometry: bool =
 
     if sol:
         folium.LayerControl(collapsed=False).add_to(m)
-        real = road_geometry or any(g.coords for g in (geos or {}).values())
-        legend = ("Nét đứt: nối thẳng theo thứ tự ghé (chưa lấy đường thực)" if not real
-                  else "Nét liền: đường thực theo mạng đường")
-        if notes:
-            legend += f"; không lấy được đường thực cho {', '.join(notes)}"
-        m.get_root().html.add_child(folium.Element(
-            '<div style="position:fixed;bottom:30px;left:12px;z-index:9999;background:#fff;padding:10px 14px;'
-            'border:1px solid #DAE1DE;border-radius:12px;box-shadow:0 6px 20px rgba(20,32,29,.12);'
-            "font:12px 'Be Vietnam Pro','Segoe UI',Arial;color:#14201D;max-width:440px;line-height:1.5\">"
-            f'<b>{html.escape(sol.method)}</b><br><span style="color:#55635E">{legend}.<br>'
-            'Số trên điểm là thứ tự ghé, viền đỏ là giao trễ, xám có dấu × là chưa phục vụ. '
-            'Dữ liệu bản đồ © OpenStreetMap contributors.</span></div>'))
     if focus and sol:
         r = next((x for x in sol.routes if x.vehicle == focus), None)
         if r is not None:

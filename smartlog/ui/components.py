@@ -787,6 +787,8 @@ class WorkflowStep(QWidget):
     def set(self, state: str, status: str, prev_done: bool):
         self.state, self.prev_done = state, prev_done
         self.status.setText(status)
+        # chỉ hiện dòng trạng thái khi có lỗi cần người dùng xử lý
+        self.status.setVisible(state == "err" and bool(status))
         self.update()
 
     def paintEvent(self, _):
@@ -838,6 +840,7 @@ class StatCell(QWidget):
         v.addWidget(self.title)
         v.addWidget(self.value)
         v.addWidget(self.sub)
+        self.sub.setVisible(False)   # chỉ giữ nhãn và con số, không thêm dòng chú thích nhỏ
         v.addStretch(1)
         self._tone = None
 

@@ -64,7 +64,7 @@ PAGES = [("Bắt đầu", "home", "Ba bước để có kế hoạch giao hàng 
          ("Bản đồ", "map", "Tuyến của từng xe trên bản đồ thực, kèm chỉ đường.", "Bản đồ", False),
          ("So sánh phương án", "stats", "So sánh chi phí, quãng đường và mức sử dụng xe giữa các phương án.",
           "So sánh phương án", True)]
-NAV_ORDER = [0, 5, 6, 1, 2, 3, 4, 7]
+NAV_ORDER = [0, 5, 6, 1, 2, 3, 4]   # trang So sánh phương án (7) không còn trên thanh điều hướng
 
 # tên cột dễ hiểu cho bảng dữ liệu (tệp CSV vẫn giữ tên cột gốc)
 COL_ORDERS = {"ma_don": "Mã đơn", "ten_khach_hang": "Khách hàng", "dia_chi": "Địa chỉ", "vi_do": "Vĩ độ",
@@ -379,7 +379,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.lbl_ds_title.setText(f"{ds.name}")
         self.lbl_ds_title.setToolTip(f"Thư mục: {ds.folder}")
         self.lbl_ds_desc.setText(self.ds_desc or "")
-        self.lbl_ds_desc.setVisible(bool(self.ds_desc))
+        self.lbl_ds_desc.setVisible(False)
         self.cards["orders"].set(str(t["so_don"]), f"giao từ {t['so_kho']} kho: {', '.join(ds.depots)}")
         self.cards["weight"].set(f"{vnum(t['tong_kg'])} kg", f"xe chở được tổng {vnum(t['nang_luc_kg'], 0)} kg")
         self.cards["volume"].set(f"{vnum(t['tong_m3'], 2)} m³", f"xe chở được tổng {vnum(t['nang_luc_m3'], 0)} m³")
@@ -483,7 +483,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         out = Path(tempfile.gettempdir()) / "smartlogistics_phieu_giao_hang.html"
         out.write_text(build_sheets_html(self.ds, sol, vehicles), encoding="utf-8")
         webbrowser.open(out.as_uri())
-        self.toast("Đã mở phiếu giao hàng trong trình duyệt. Bấm In phiếu (hoặc Ctrl+P) để in.", "info")
+        self.toast("Đã mở chứng từ giao hàng trong trình duyệt. Bấm In (hoặc Ctrl+P) để in.", "info")
 
     def _shown_solution(self) -> Optional[Solution]:
         if self.sw_adv.isChecked():
@@ -790,6 +790,10 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         mrow.addWidget(c1, 1)
         mrow.addWidget(c2, 1)
         lay.addLayout(mrow)
+        # ứng dụng chỉ lập kế hoạch bằng OR-Tools; First-Fit chỉ còn dùng khi máy chưa cài ortools
+        self.ck_ff.setChecked(not ortools_available())
+        for wdg in (lab, c1, c2):
+            wdg.hide()
         cols = QHBoxLayout()
         cols.setSpacing(16)
         left = QVBoxLayout()
@@ -915,14 +919,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
             QMessageBox.warning(self, APP_NAME, str(exc))
             self.tabs.setCurrentIndex(3)
             return
-        methods = []
-        if self.ck_ff.isChecked():
-            methods.append("ff")
-        if self.ck_or.isChecked():
-            methods.append("or")
-        if not methods:
-            QMessageBox.information(self, APP_NAME, "Hãy chọn ít nhất một phương pháp ở trang Thiết lập thuật toán.")
-            return
+        methods = ["or"] if ortools_available() else ["ff"]
         ds = self.ds
         if self.ck_override.isChecked():
             F, c = float(self.sp_fixed.value()), float(self.sp_ckm.value())
@@ -1506,7 +1503,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         sub.setObjectName("muted")
         sub.setWordWrap(True)
         sub.setAlignment(Qt.AlignCenter)
-        v.addWidget(sub)
+        sub.hide()
         v.addSpacing(6)
         steps = [("Chọn đơn hàng cần giao", "Chọn bộ dữ liệu ở ô trên cùng, hoặc mở thư mục, tệp Excel của bạn."),
                  ("Bấm Lập kế hoạch", "Mất khoảng 10 giây (30 giây nếu từ 25 đơn, 2 phút nếu từ 100 đơn). Dữ liệu được kiểm tra trước, có lỗi sẽ chỉ rõ chỗ sửa."),
@@ -1528,7 +1525,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
             lb.setObjectName("muted")
             lb.setWordWrap(True)
             col.addWidget(la)
-            col.addWidget(lb)
+            lb.hide()
             row.addLayout(col, 1)
             v.addLayout(row)
         v.addSpacing(10)
