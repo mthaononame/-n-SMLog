@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import logging
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -86,6 +87,27 @@ def safe_name(s: str) -> str:
     return "".join(ch if ch.isalnum() else "_" for ch in s).strip("_").lower() or "ket_qua"
 
 
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _safe_cell(v):
+    """Chống chèn công thức (CSV/Excel injection, OWASP): ô chữ bắt đầu bằng = + - @ sẽ bị Excel hiểu là công thức,
+    ví dụ tên khách '=HYPERLINK(...)'. Thêm dấu nháy đơn ở đầu để Excel hiển thị đúng chữ đó."""
+    if isinstance(v, str) and v.startswith(_FORMULA_START):
+        return "'" + v
+    return v
+
+
+def _safe(df: pd.DataFrame) -> pd.DataFrame:
+    obj = [c for c in df.columns if df[c].dtype == object or str(df[c].dtype).startswith("str")]
+    if not obj:
+        return df
+    df = df.copy()
+    for c in obj:
+        df[c] = df[c].map(_safe_cell)
+    return df
+
+
 def export_all(ds: Dataset, sols: List[Solution], folder, map_html: Optional[str] = None,
                validation_issues=None, matrix=None) -> Dict[str, Path]:
     """Ghi toàn bộ kết quả ra một thư mục. Trả về danh sách tệp đã ghi."""
@@ -95,13 +117,13 @@ def export_all(ds: Dataset, sols: List[Solution], folder, map_html: Optional[str
     for s in sols:
         tag = safe_name(s.method.split("(")[0])
         p = folder / f"tuyen_{tag}.csv"
-        routes_df(ds, s).to_csv(p, index=False, encoding="utf-8-sig")
+        _safe(routes_df(ds, s)).to_csv(p, index=False, encoding="utf-8-sig")
         files[f"Tuyến - {s.method}"] = p
         p = folder / f"don_chua_phuc_vu_{tag}.csv"
-        unassigned_df(ds, s).to_csv(p, index=False, encoding="utf-8-sig")
+        _safe(unassigned_df(ds, s)).to_csv(p, index=False, encoding="utf-8-sig")
         files[f"Đơn chưa phục vụ - {s.method}"] = p
     p = folder / "kpi_so_sanh.csv"
-    kpi_df(ds, sols).to_csv(p, index=False, encoding="utf-8-sig")
+    _safe(kpi_df(ds, sols)).to_csv(p, index=False, encoding="utf-8-sig")
     files["KPI"] = p
 
     xlsx = folder / "ket_qua_smart_logistics.xlsx"
@@ -112,16 +134,16 @@ def export_all(ds: Dataset, sols: List[Solution], folder, map_html: Optional[str
             ["Thời điểm xuất", datetime.now().strftime("%d/%m/%Y %H:%M")],
             ["Ghi chú", "Chi phí là giả định thử nghiệm; quãng đường, thời gian theo mạng đường OSRM (© OpenStreetMap contributors), thời gian chưa tính ùn tắc."],
         ], columns=["Mục", "Giá trị"])
-        info.to_excel(xw, sheet_name="Thong_tin", index=False)
-        kpi_df(ds, sols).to_excel(xw, sheet_name="KPI", index=False)
+        _safe(info).to_excel(xw, sheet_name="Thong_tin", index=False)
+        _safe(kpi_df(ds, sols)).to_excel(xw, sheet_name="KPI", index=False)
         for s in sols:
             tag = safe_name(s.method.split("(")[0])[:12]
-            routes_df(ds, s).to_excel(xw, sheet_name=f"Tuyen_{tag}"[:31], index=False)
-            vehicles_summary_df(ds, s).to_excel(xw, sheet_name=f"Xe_{tag}"[:31], index=False)
-            unassigned_df(ds, s).to_excel(xw, sheet_name=f"ChuaPV_{tag}"[:31], index=False)
-            verify_df(ds, s).to_excel(xw, sheet_name=f"KiemTra_{tag}"[:31], index=False)
+            _safe(routes_df(ds, s)).to_excel(xw, sheet_name=f"Tuyen_{tag}"[:31], index=False)
+            _safe(vehicles_summary_df(ds, s)).to_excel(xw, sheet_name=f"Xe_{tag}"[:31], index=False)
+            _safe(unassigned_df(ds, s)).to_excel(xw, sheet_name=f"ChuaPV_{tag}"[:31], index=False)
+            _safe(verify_df(ds, s)).to_excel(xw, sheet_name=f"KiemTra_{tag}"[:31], index=False)
         if validation_issues is not None:
-            pd.DataFrame([vars(i) for i in validation_issues]).to_excel(xw, sheet_name="Kiem_tra_du_lieu", index=False)
+            _safe(pd.DataFrame([vars(i) for i in validation_issues])).to_excel(xw, sheet_name="Kiem_tra_du_lieu", index=False)
     files["Excel"] = xlsx
     _autofit(xlsx)
 
@@ -145,8 +167,8 @@ def _autofit(xlsx: Path):
                 ws.column_dimensions[col[0].column_letter].width = min(60, max(10, width + 2))
             ws.freeze_panes = "A2"
         wb.save(xlsx)
-    except Exception:
-        pass
+    except Exception as exc:  # noqa: BLE001  (định dạng Excel chỉ để dễ đọc; lỗi không chặn việc xuất)
+        logging.getLogger(__name__).warning("Không định dạng được tệp Excel %s: %s", xlsx, exc)
 
 
 def run_tv5_checker(ds: Dataset, sol: Solution, workdir) -> str:

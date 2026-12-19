@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Smart Logistics App - điểm khởi động ứng dụng Windows (PyQt5)."""
+import logging
 import sys
 from pathlib import Path
 
@@ -122,6 +123,9 @@ def main():
     if icon.is_file():
         from PyQt5.QtGui import QIcon
         app.setWindowIcon(QIcon(str(icon)))
+    from smartlog.applog import setup_logging
+    setup_logging()
+    logging.getLogger("smartlog").info("Khởi động %s", APP_NAME)
     _install_error_handler(app)
     from smartlog.ui.main_window import MainWindow
     w = MainWindow()
@@ -138,6 +142,7 @@ def _install_error_handler(app):
 
     def hook(etype, value, tb):
         text = "".join(traceback.format_exception(etype, value, tb))
+        logging.getLogger("smartlog").critical("Lỗi không lường trước\n%s", text)
         try:
             with open(log, "a", encoding="utf-8") as fh:
                 fh.write(text + "\n")

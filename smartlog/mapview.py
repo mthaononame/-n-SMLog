@@ -6,6 +6,7 @@ import html
 from typing import Dict, List, Optional
 
 from . import app_root
+from .config import OSRM_URL
 from .models import Dataset, fmt_hhmm
 from .solution import STOP_LABEL, Solution
 
@@ -35,7 +36,7 @@ def osrm_geometry(points: List[tuple], base_url: str, timeout: float = 15.0) -> 
 
 
 def build_map(ds: Dataset, sol: Optional[Solution] = None, road_geometry: bool = False,
-              osrm_url: str = "https://router.project-osrm.org", geos: Optional[dict] = None,
+              osrm_url: str = OSRM_URL, geos: Optional[dict] = None,
               provider: str = "osm", api_key: str = "", focus: Optional[str] = None,
               hidden: Optional[set] = None) -> str:
     """Bản đồ tuyến. provider="google" dùng Google Maps JavaScript API (cần key); "osm" dùng Leaflet + OpenStreetMap.
@@ -79,12 +80,12 @@ def build_map(ds: Dataset, sol: Optional[Solution] = None, road_geometry: bool =
                 line = osrm_geometry(pts, osrm_url)
                 if line is None:
                     notes.append(r.vehicle)
-            fg = folium.FeatureGroup(name=f"{r.vehicle} ({r.depot}) - {len(r.orders)} đơn, {r.km:.1f} km")
+            fg = folium.FeatureGroup(name=f"{html.escape(r.vehicle)} ({html.escape(r.depot)}) - {len(r.orders)} đơn, {r.km:.1f} km")
             dim = focus is not None and r.vehicle != focus
             folium.PolyLine(line or pts, color=col, weight=6 if (line and not dim) else 4,
                             opacity=0.25 if dim else 0.9,
                             dash_array=None if line else "8,6",
-                            tooltip=f"{r.vehicle}: {' → '.join([r.depot] + r.orders + [r.depot])}").add_to(fg)
+                            tooltip=html.escape(f"{r.vehicle}: {' → '.join([r.depot] + r.orders + [r.depot])}")).add_to(fg)
             fg.add_to(m)
 
     # kho
@@ -104,7 +105,7 @@ def build_map(ds: Dataset, sol: Optional[Solution] = None, road_geometry: bool =
             late = s.late_min > 0
             label = str(s.seq)
             pop = (f"<b>{html.escape(o.id)}</b> - {html.escape(o.name)}<br>{html.escape(o.address)}<br>"
-                   f"Xe <b>{veh}</b>, điểm thứ {s.seq}<br>Khung giờ {o.window_text}<br>"
+                   f"Xe <b>{html.escape(veh)}</b>, điểm thứ {s.seq}<br>Khung giờ {o.window_text}<br>"
                    f"Đến {fmt_hhmm(s.arrive)}, dỡ {fmt_hhmm(s.start)} - {fmt_hhmm(s.finish)}"
                    f"{' <b style=color:red>(TRỄ)</b>' if late else ''}<br>"
                    f"{o.kg:g} kg; {o.m3:g} m³; kho cho phép {';'.join(o.allowed)}")
@@ -119,7 +120,7 @@ def build_map(ds: Dataset, sol: Optional[Solution] = None, road_geometry: bool =
                                     'border-radius:50%;width:24px;height:24px;line-height:20px;text-align:center;'
                                     f'font:bold 11px Arial;box-shadow:0 0 3px #000">{label}</div>'),
                               icon_size=(24, 24), icon_anchor=(12, 12))
-        folium.Marker([o.lat, o.lon], icon=icon, tooltip=f"{o.id} {o.name}",
+        folium.Marker([o.lat, o.lon], icon=icon, tooltip=html.escape(f"{o.id} {o.name}"),
                       popup=folium.Popup(pop, max_width=300)).add_to(m)
 
     if sol:
@@ -156,18 +157,18 @@ def build_google_map(ds: Dataset, sol: Optional[Solution], geos: dict, api_key: 
             if veh in hidden:
                 continue
             info = (f"<b>{html.escape(o.id)}</b> - {html.escape(o.name)}<br>{html.escape(o.address)}<br>"
-                    f"Xe <b>{veh}</b>, điểm thứ {s.seq}, khung giờ {o.window_text}<br>"
+                    f"Xe <b>{html.escape(veh)}</b>, điểm thứ {s.seq}, khung giờ {o.window_text}<br>"
                     f"Đến {fmt_hhmm(s.arrive)}, dỡ {fmt_hhmm(s.start)}–{fmt_hhmm(s.finish)}"
                     + (", <b style='color:#B42318'>TRỄ</b>" if s.late_min > 0 else "")
                     + f"<br>{o.kg:g} kg, {o.m3:g} m³")
             data["orders"].append({"lat": o.lat, "lng": o.lon, "label": str(s.seq), "color": colors.get(veh, "#333"),
-                                   "late": s.late_min > 0, "veh": veh, "title": f"{o.id} {o.name}", "html": info})
+                                   "late": s.late_min > 0, "veh": veh, "title": html.escape(f"{o.id} {o.name}"), "html": info})
         else:
             info = (f"<b>{html.escape(o.id)}</b> - {html.escape(o.name)}<br>{html.escape(o.address)}<br>"
                     f"Khung giờ {o.window_text}, {o.kg:g} kg, {o.m3:g} m³"
                     + (f"<br><b>Chưa phục vụ:</b> {html.escape(unassigned[o.id])}" if o.id in unassigned else ""))
             data["orders"].append({"lat": o.lat, "lng": o.lon, "label": "×" if sol else "", "color": "#9e9e9e",
-                                   "late": False, "veh": "", "title": f"{o.id} {o.name}", "html": info})
+                                   "late": False, "veh": "", "title": html.escape(f"{o.id} {o.name}"), "html": info})
     if sol:
         for r in sol.routes:
             if r.vehicle in hidden:
@@ -177,7 +178,7 @@ def build_google_map(ds: Dataset, sol: Optional[Solution], geos: dict, api_key: 
             path = g.coords if real else [ds.coords(s.loc) for s in r.stops]
             data["routes"].append({"veh": r.vehicle, "color": colors.get(r.vehicle, "#333"), "real": real,
                                    "path": [[round(a, 6), round(b, 6)] for a, b in path],
-                                   "title": f"{r.vehicle}: {' → '.join([r.depot] + r.orders + [r.depot])}"})
+                                   "title": html.escape(f"{r.vehicle}: {' → '.join([r.depot] + r.orders + [r.depot])}")})
     method = html.escape(sol.method) if sol else "Chưa có phương án"
     return GOOGLE_TEMPLATE.replace("__DATA__", json.dumps(data, ensure_ascii=False)) \
         .replace("__KEY__", html.escape(api_key.strip(), quote=True)).replace("__METHOD__", method)

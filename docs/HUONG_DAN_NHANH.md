@@ -36,8 +36,7 @@ Bật công tắc **Chế độ nâng cao** ở góc dưới thanh bên để th
 
 - **Kiểm tra dữ liệu**: bảng lỗi và cảnh báo chi tiết.
 - **Quãng đường**: xem quãng đường, thời gian theo đường thực (OSRM) giữa mọi cặp điểm; lấy lại từ OSRM khi dữ liệu thay đổi (cần Internet).
-- **Thuật toán**: chọn First-Fit hoặc OR-Tools, thời gian tính (mặc định tự chọn theo số đơn), thử thay đổi chi phí.
-- **So sánh phương án**: bảng chỉ số và biểu đồ giữa các cách xếp; chạy thử trên mọi bộ dữ liệu với quãng đường thực đã lưu, hoặc lấy lại từ OSRM (cần Internet).
+- **Thuật toán**: thời gian tính (mặc định tự chọn theo số đơn), chiến lược tìm kiếm, thử thay đổi chi phí cho mọi xe. Ứng dụng luôn dùng OR-Tools; First-Fit chỉ được dùng thay khi máy chưa cài được OR-Tools.
 
 ## Phím tắt
 

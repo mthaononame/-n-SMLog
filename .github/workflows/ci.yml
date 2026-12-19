@@ -1,0 +1,40 @@
+# Kiểm tra tự động mỗi lần push hoặc mở pull request: kiểm tra mã (ruff) và chạy toàn bộ kiểm thử.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Cài thư viện
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      - name: Kiểm tra mã (ruff)
+        run: ruff check smartlog tests tools main.py
+      - name: Chạy kiểm thử và đo độ phủ
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: pytest --cov --cov-report=term --cov-report=xml
+      - name: Lưu báo cáo độ phủ
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.xml

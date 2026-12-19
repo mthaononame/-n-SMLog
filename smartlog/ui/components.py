@@ -664,7 +664,7 @@ class RouteStepper(QWidget):
     def _layout(self):
         fm = QFontMetrics(self.font())
         out, x = [], self.R + 2
-        for k, label in self.stops:
+        for _k, label in self.stops:
             tw = fm.horizontalAdvance(label)
             out.append((x, x + self.R + 7, tw))
             x = x + self.R + 7 + tw + self.GAP + self.R

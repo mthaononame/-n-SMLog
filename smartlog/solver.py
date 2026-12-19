@@ -13,12 +13,16 @@ P được chọn lớn hơn mọi chi phí có thể của một phương án, 
 """
 from __future__ import annotations
 
+import logging
+import math
 import time
 from typing import Callable, Optional
 
 from .matrix import Matrix
 from .models import Dataset
 from .solution import FEASIBLE, INVALID_INPUT, NO_SOLUTION, Solution, diagnose, schedule_route
+
+_log = logging.getLogger(__name__)
 
 FIRST_SOLUTIONS = {
     "Chèn rẻ nhất song song (khuyến nghị)": "PARALLEL_CHEAPEST_INSERTION",
@@ -66,12 +70,26 @@ def solve_ortools(ds: Dataset, mx: Matrix, time_limit_s: int = 10,
     from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 
     t0 = time.perf_counter()
-    say = log or (lambda s: None)
+    def say(msg: str) -> None:
+        _log.info(msg)
+        if log:
+            log(msg)
     notes = []
-    vehicles = [v for v in ds.vehicles if v.depot in ds.depots]
+    # Số không hữu hạn (nan, inf) không đưa vào mô hình số nguyên được: trả lỗi đầu vào thay vì để chương trình dừng.
+    bad_num = [o.id for o in ds.orders if not all(math.isfinite(x) for x in (o.kg, o.m3, o.lat, o.lon))]
+    bad_num += [v.id for v in ds.vehicles
+                if not all(math.isfinite(x) for x in (v.cap_kg, v.cap_m3, v.cost_km, v.fixed_cost))]
+    if bad_num:
+        msg = f"Dữ liệu có giá trị không phải số hữu hạn: {', '.join(bad_num)}"
+        _log.warning(msg)
+        return Solution("OR-Tools", INVALID_INPUT, [], [(o.id, msg) for o in ds.orders], 0.0, mx.source, [msg])
+    vehicles = [v for v in ds.vehicles if v.depot in ds.depots and v.shift_start <= v.shift_end]
     bad_veh = [v.id for v in ds.vehicles if v.depot not in ds.depots]
     if bad_veh:
         notes.append(f"Bỏ qua xe có kho quản lý không tồn tại: {', '.join(bad_veh)}")
+    bad_shift = [v.id for v in ds.vehicles if v.depot in ds.depots and v.shift_start > v.shift_end]
+    if bad_shift:   # trước đây OR-Tools dừng với lỗi "CP Solver fail" khi gặp ca ngược
+        notes.append(f"Bỏ qua xe có giờ bắt đầu ca sau giờ kết thúc ca: {', '.join(bad_shift)}")
     if not vehicles or not ds.orders:
         reason = "Không có xe hợp lệ" if not vehicles else ""
         return Solution("OR-Tools", INVALID_INPUT if not vehicles else FEASIBLE, [],
@@ -120,7 +138,8 @@ def solve_ortools(ds: Dataset, mx: Matrix, time_limit_s: int = 10,
         a, b = manager.IndexToNode(i), manager.IndexToNode(j)
         return svc[a] + T[a][b]
     t_cb = routing.RegisterTransitCallback(time_cb)
-    horizon = 24 * 60
+    # một ngày (24 giờ); chỉ nới ra khi ca xe dài hơn (bộ chuẩn Solomon có thang thời gian riêng)
+    horizon = max(24 * 60, max(v.shift_end for v in vehicles))
     routing.AddDimension(t_cb, horizon, horizon, False, "time")
     tdim = routing.GetDimensionOrDie("time")
     for k, v in enumerate(vehicles):
@@ -152,6 +171,7 @@ def solve_ortools(ds: Dataset, mx: Matrix, time_limit_s: int = 10,
     say(f"OR-Tools: {len(ds.orders)} đơn, {nv} xe, giới hạn {int(time_limit_s)} giây ...")
     sol = routing.SolveWithParameters(params)
     if sol is None:
+        _log.warning("OR-Tools không tìm được phương án cho %s", ds.name)
         return Solution("OR-Tools", NO_SOLUTION, [], [(o.id, diagnose(ds, mx, o)) for o in ds.orders],
                         time.perf_counter() - t0, mx.source, notes + ["OR-Tools không tìm được phương án."])
 

@@ -15,7 +15,7 @@ import pandas as pd
 from PyQt5.QtCore import QLocale, QSettings, QThreadPool, Qt, QTimer
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (QAction, QApplication, QMenu, QSizePolicy, QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
-                             QDoubleSpinBox, QFileDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
+                             QFileDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
                              QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit,
                              QRadioButton, QScrollArea, QSpinBox, QFrame, QStackedWidget, QSplitter, QTabWidget,
                              QTextBrowser, QVBoxLayout, QWidget)
@@ -23,6 +23,7 @@ from PyQt5.QtWidgets import (QAction, QApplication, QMenu, QSizePolicy, QButtonG
 from .. import APP_NAME, __version__, app_root, datasets
 from .. import matrix as mxmod
 from .. import validation as valmod
+from ..config import OSRM_URL
 from ..baseline import solve_first_fit
 from ..evaluate import kpis, verify, vn
 from ..export import export_all, kpi_df
@@ -41,7 +42,6 @@ from .widgets import DataFrameModel, Worker, fit_columns, make_table
 try:
     if os.environ.get("SMARTLOG_NO_WEB"):
         raise ImportError("QtWebEngine bị tắt")
-    from PyQt5.QtWebEngineWidgets import QWebEngineSettings, QWebEngineView
     HAS_WEB = True
 except Exception:  # noqa: BLE001
     HAS_WEB = False
@@ -631,7 +631,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         lab = QLabel("Máy chủ OSRM")
         lab.setObjectName("muted")
         g.addWidget(lab, 3, 1)
-        self.ed_osrm = QLineEdit(self.settings.value("osrm_url", "https://router.project-osrm.org"))
+        self.ed_osrm = QLineEdit(self.settings.value("osrm_url", OSRM_URL))
         g.addWidget(self.ed_osrm, 3, 2, 1, 3)
         g.addWidget(self.rb_file, 4, 0, 1, 5)
         lab = QLabel("Tệp")

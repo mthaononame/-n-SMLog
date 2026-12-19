@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 APP_NAME = "Smart Logistics App"
 
 PKG_DIR = Path(__file__).resolve().parent

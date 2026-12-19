@@ -6,3 +6,9 @@ dist/
 *.spec
 smartlogistics_error.log
 tools/venv_python.txt
+logs/
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+.mypy_cache/

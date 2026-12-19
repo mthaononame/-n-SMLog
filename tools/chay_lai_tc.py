@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 
 from smartlog import matrix, validation  # noqa: E402
 from smartlog.evaluate import verify  # noqa: E402
-from smartlog.export import routes_df, run_tv5_checker  # noqa: E402
+from smartlog.export import run_tv5_checker  # noqa: E402
 from smartlog.models import fmt_hhmm, load_dataset  # noqa: E402
 from smartlog.solver import recommended_time_limit, solve_ortools  # noqa: E402
 

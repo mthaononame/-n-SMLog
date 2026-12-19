@@ -54,7 +54,7 @@ def parse_hhmm(text: str) -> int:
     s = str(text).strip()
     h, m = s.split(":")[:2]
     h, m = int(h), int(m)
-    if not (0 <= h <= 24 and 0 <= m < 60):
+    if not (0 <= h <= 24 and 0 <= m < 60) or (h == 24 and m > 0):   # tối đa 24:00 (hết ngày)
         raise ValueError(s)
     return h * 60 + m
 
@@ -191,16 +191,19 @@ def _read_csv(path: Path, required: List[str]) -> List[dict]:
 
 def _num(row, col, fname, line):
     try:
-        return float(row[col].replace(",", "."))
+        x = float(row[col].replace(",", "."))
     except (ValueError, AttributeError):
-        raise DataLoadError(f"{fname} dòng {line}, cột {col}: '{row.get(col)}' không phải số")
+        raise DataLoadError(f"{fname} dòng {line}, cột {col}: '{row.get(col)}' không phải số") from None
+    if not math.isfinite(x):   # float() nhận cả 'nan', 'inf': chặn ở đây để bộ giải không gặp số vô hạn
+        raise DataLoadError(f"{fname} dòng {line}, cột {col}: '{row.get(col)}' không phải số hữu hạn")
+    return x
 
 
 def _time(row, col, fname, line):
     try:
         return parse_hhmm(row[col])
     except (ValueError, AttributeError):
-        raise DataLoadError(f"{fname} dòng {line}, cột {col}: '{row.get(col)}' không đúng định dạng HH:MM")
+        raise DataLoadError(f"{fname} dòng {line}, cột {col}: '{row.get(col)}' không đúng định dạng HH:MM") from None
 
 
 def load_dataset(folder, name: Optional[str] = None) -> Dataset:
@@ -239,10 +242,7 @@ def load_dataset(folder, name: Optional[str] = None) -> Dataset:
     orders: List[Order] = []
     for i, r in enumerate(ord_rows, start=2):
         allowed = [x.strip() for x in r["kho_phuc_vu"].replace(",", ";").split(";") if x.strip()]
-        try:
-            service = int(round(float(r["thoi_gian_phuc_vu_phut"])))
-        except ValueError:
-            raise DataLoadError(f"orders.csv dòng {i}, cột thoi_gian_phuc_vu_phut: không phải số")
+        service = int(round(_num(r, "thoi_gian_phuc_vu_phut", "orders.csv", i)))
         orders.append(Order(r["ma_don"], r.get("ten_khach_hang", ""), r.get("dia_chi", ""),
                             _num(r, "vi_do", "orders.csv", i), _num(r, "kinh_do", "orders.csv", i),
                             _num(r, "khoi_luong_kg", "orders.csv", i), _num(r, "the_tich_m3", "orders.csv", i),

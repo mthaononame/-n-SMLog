@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Sequence, Tuple
 from urllib.parse import quote
 
+from .config import OSRM_URL
+
 LatLng = Tuple[float, float]
 
 ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
@@ -204,7 +206,7 @@ def gmaps_urls(points: List[LatLng]) -> List[str]:
     return urls
 
 
-def fetch_all(ds, sol, provider: str, api_key: str = "", osrm_url: str = "https://router.project-osrm.org",
+def fetch_all(ds, sol, provider: str, api_key: str = "", osrm_url: str = OSRM_URL,
               log=None) -> dict:
     """Lấy đường thực cho mọi xe của một phương án. Trả về {mã xe: RouteGeo}."""
     out = {}

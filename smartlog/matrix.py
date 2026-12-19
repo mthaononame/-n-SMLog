@@ -10,6 +10,7 @@ Hàm build_estimate chỉ còn để đối chiếu trong kiểm thử, không �
 from __future__ import annotations
 
 import json
+import logging
 import math
 import warnings
 from datetime import datetime, timezone
@@ -20,9 +21,12 @@ import numpy as np
 import pandas as pd
 
 import travel_lookup as tl                     # TV4
-from build_travel_matrix import EstimateProvider, OSRMProvider, DEFAULT_OSRM_URL   # TV4
+from build_travel_matrix import EstimateProvider, OSRMProvider   # TV4
 
+from .config import OSRM_URL
 from .models import Dataset
+
+_log = logging.getLogger(__name__)
 
 SOURCE_LABEL = {"uoc_luong": "Ước lượng (Haversine x hệ số đường vòng)", "osrm": "OSRM - mạng đường thực",
                 "google_routes": "Google Routes", "": "Không rõ"}
@@ -131,7 +135,7 @@ def build_estimate(ds: Dataset, circuity: float = 1.35, speed_kmh: float = 25.0)
     return _from_result(ds, res, "uoc_luong")
 
 
-def build_osrm(ds: Dataset, base_url: str = DEFAULT_OSRM_URL, timeout: float = 30.0) -> Matrix:
+def build_osrm(ds: Dataset, base_url: str = OSRM_URL, timeout: float = 30.0) -> Matrix:
     """Ma trận theo mạng đường thực từ OSRM (cần Internet). Ghi nguồn: © OpenStreetMap contributors."""
     res = OSRMProvider(base_url=base_url, timeout=timeout, retries=2).compute(_locations_df(ds))
     return _from_result(ds, res, "osrm")
@@ -173,14 +177,16 @@ def saved_road_matrix(ds: Dataset) -> Optional[Matrix]:
     return None if (m.is_estimate or m.source in ("", "hon_hop")) else m
 
 
-def road_matrix(ds: Dataset, base_url: str = DEFAULT_OSRM_URL, save: bool = True, timeout: float = 30.0) -> Matrix:
+def road_matrix(ds: Dataset, base_url: str = OSRM_URL, save: bool = True, timeout: float = 30.0) -> Matrix:
     """Quãng đường thực của bộ dữ liệu: bản đã lưu nếu có, nếu không thì lấy từ OSRM và lưu vào thư mục dữ liệu."""
     m = saved_road_matrix(ds)
     if m is not None:
         return m
+    _log.info("Lấy ma trận OSRM cho %s (%d địa điểm) từ %s", ds.name, len(ds.location_ids()), base_url)
     try:
         m = build_osrm(ds, base_url, timeout)
     except Exception as exc:  # noqa: BLE001
+        _log.warning("Không lấy được ma trận OSRM cho %s: %s", ds.name, exc)
         raise NoRoadMatrix(
             "Chưa có quãng đường thực cho bộ dữ liệu này và không lấy được từ máy chủ OSRM "
             f"({str(exc).rstrip('.')}). Kết nối Internet rồi mở lại bộ dữ liệu, hoặc nạp tệp travel_matrix.csv "
@@ -188,8 +194,8 @@ def road_matrix(ds: Dataset, base_url: str = DEFAULT_OSRM_URL, save: bool = True
     if save:
         try:
             m.save(ds.folder, ds)
-        except OSError:
-            pass
+        except OSError as exc:
+            _log.warning("Không lưu được travel_matrix.csv vào %s: %s", ds.folder, exc)
     return m
 
 

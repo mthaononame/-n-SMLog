@@ -109,7 +109,6 @@ class TestOrTools(unittest.TestCase):
         self.assertEqual(k["don_da_giao"], 10)
         self.assertEqual(k["so_xe"], 2)
         self.assertEqual(k["ty_le_dung_han"], 100.0)
-        loads = sorted(round(r.load_kg, 1) for r in s.routes)
         self.assertAlmostEqual(k["tong_km"], 82.15, delta=0.6)   # Bảng 6.8, quãng đường thực OSRM
 
     def test_all_scenarios_feasible_and_checked(self):
@@ -178,7 +177,7 @@ class TestBenchmarkAndSheet(unittest.TestCase):
         self.assertEqual(html.count('class="page lvc"'), len(s.routes))
         self.assertEqual(html.count("PHIẾU GIAO HÀNG"), len(s.assigned))
         for o in s.assigned:
-            self.assertIn(f"PGH-", html)
+            self.assertIn("PGH-", html)
             self.assertIn(o, html)
 
     def test_recommended_time_limit(self):
