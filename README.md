@@ -1,6 +1,6 @@
 # Smart Logistics App
 
-[![CI](https://github.com/mthaononame/-n-smlog/actions/workflows/ci.yml/badge.svg)](https://github.com/mthaononame/-n-smlog/actions/workflows/ci.yml)
+[![CI](https://github.com/mthaononame/-n-SMLog/actions/workflows/ci.yml/badge.svg)](https://github.com/mthaononame/-n-SMLog/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10–3.13-blue)
 ![Phiên bản](https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-1.1.0-green)
 
@@ -155,7 +155,7 @@ SmartLogisticsApp/
 
 ```bat
 :: 1. Lấy mã nguồn
-git clone https://github.com/mthaononame/-n-smlog.git SmartLogisticsApp
+git clone https://github.com/mthaononame/-n-SMLog.git SmartLogisticsApp
 cd SmartLogisticsApp
 
 :: 2. Chạy. Lần đầu tự tạo môi trường và cài thư viện (3–5 phút)
