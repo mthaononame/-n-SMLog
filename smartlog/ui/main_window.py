@@ -23,6 +23,7 @@ from PyQt5.QtWidgets import (QAction, QApplication, QMenu, QSizePolicy, QButtonG
 from .. import APP_NAME, __version__, app_root, datasets
 from .. import matrix as mxmod
 from .. import validation as valmod
+from ..advice import issue_advice
 from ..config import OSRM_URL
 from ..baseline import solve_first_fit
 from ..evaluate import kpis, verify, vn
@@ -37,7 +38,7 @@ from .components import (Button, ChoiceCard, EmptyState, IconButton, NavRail, Pr
 from ..delivery_sheet import build_sheets_html
 from .results_map import ResultsMapMixin
 from .theme import C
-from .widgets import DataFrameModel, Worker, fit_columns, make_table
+from .widgets import DataFrameModel, FitColumns, Worker, fit_columns, make_table
 
 try:
     if os.environ.get("SMARTLOG_NO_WEB"):
@@ -569,6 +570,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.tbl_val = make_table()
         self.m_val = DataFrameModel(row_color=lambda r: LEVEL_COLOR.get(r.get("Mức", ""), None))
         self.tbl_val.setModel(self.m_val)
+        self.fit_val = FitColumns(self.tbl_val, {"Nội dung": 6, "Cách xử lý": 5})
         lay.addWidget(self.tbl_val, 1)
         lay.addStretch(0)
         return w
@@ -578,11 +580,11 @@ class MainWindow(ResultsMapMixin, QMainWindow):
             return
         self.issues = valmod.validate_folder(self.ds.folder, self.ds.name)
         df = pd.DataFrame([{"Mức": i.level, "Tệp": i.file, "Dòng": i.line, "Cột": i.column, "Mã": i.code,
-                            "Nội dung": i.message} for i in self.issues],
-                          columns=["Mức", "Tệp", "Dòng", "Cột", "Mã", "Nội dung"])
+                            "Nội dung": i.message, "Cách xử lý": issue_advice(i.code, i.column)} for i in self.issues],
+                          columns=["Mức", "Tệp", "Dòng", "Cột", "Mã", "Nội dung", "Cách xử lý"])
         self.m_val.set_df(df)
-        fit_columns(self.tbl_val, 420)
         self.tbl_val.setVisible(len(df) > 0)
+        self.fit_val.apply()
         n = valmod.counts(self.issues)
         if n["ERROR"]:
             self.lbl_val.setText(f"Có {n['ERROR']} lỗi phải sửa trước khi lập kế hoạch, kèm {n['WARNING']} cảnh báo "

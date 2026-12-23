@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import threading
 import webbrowser
 from pathlib import Path
 from typing import Dict, Optional
@@ -17,15 +18,17 @@ from PyQt5.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QFrame, QGr
                              QStackedWidget, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget, QComboBox)
 
 from .. import APP_NAME
-from ..directions import fetch_all, gmaps_urls, key_ok, test_google_key
+from ..advice import reason_advice
+from ..directions import RouteGeo, fetch_all, gmaps_urls, key_ok, test_google_key
 from ..evaluate import kpis, verify, vn
 from ..export import run_tv5_checker, unassigned_df
 from ..mapview import build_map, vehicle_colors
 from ..models import fmt_hhmm
 from ..solution import END_LABEL, START_LABEL, STOP_LABEL, Solution
 from .components import (Button, EmptyState, HoverCard, Meter, RouteStrip, Segmented, StatStrip, pill, repolish)
+from .osm_map import OsmMap
 from .theme import C, qfont
-from .widgets import DataFrameModel, Worker, fit_columns, make_table
+from .widgets import DataFrameModel, FitColumns, Worker, WorkerSignals, fit_columns, make_table
 
 try:
     if os.environ.get("SMARTLOG_NO_WEB"):
@@ -34,37 +37,6 @@ try:
     HAS_WEB = True
 except Exception:  # noqa: BLE001
     HAS_WEB = False
-
-_TILE_INTERCEPTOR = None
-
-
-def _install_tile_headers(profile):
-    """Trang bản đồ chạy từ tệp cục bộ nên không có Referer; máy chủ tile.openstreetmap.org từ chối các yêu cầu
-    như vậy (ô bản đồ xám). Gắn Referer và User-Agent riêng của ứng dụng cho các yêu cầu ô bản đồ."""
-    global _TILE_INTERCEPTOR
-    try:
-        from PyQt5.QtWebEngineCore import QWebEngineUrlRequestInterceptor
-    except Exception:  # noqa: BLE001
-        return
-
-    class _TileHeaders(QWebEngineUrlRequestInterceptor):
-        def interceptRequest(self, info):  # noqa: N802
-            host = info.requestUrl().host()
-            if host.endswith("openstreetmap.org") or host.endswith("cartocdn.com"):
-                info.setHttpHeader(b"Referer", b"https://github.com/mthaononame/-n-smlog")
-                info.setHttpHeader(b"User-Agent",
-                                   b"SmartLogisticsApp/1.0 (+https://github.com/mthaononame/-n-smlog)")
-
-    if _TILE_INTERCEPTOR is None:
-        _TILE_INTERCEPTOR = _TileHeaders()
-    try:
-        if hasattr(profile, "setUrlRequestInterceptor"):
-            profile.setUrlRequestInterceptor(_TILE_INTERCEPTOR)
-        else:
-            profile.setRequestInterceptor(_TILE_INTERCEPTOR)
-    except Exception:  # noqa: BLE001
-        pass
-
 
 PROVIDERS = [("OpenStreetMap", "osm"), ("Google Maps", "google")]
 PROVIDER_NAME = {"osm": "OpenStreetMap và OSRM", "google": "Google Maps"}
@@ -96,23 +68,6 @@ def route_stops(route, late_codes=()):
         kind = "stop" if st.kind == STOP_LABEL else "depot"
         out.append((st.loc, kind, st.loc in late_codes))
     return out
-
-
-ADVICE = [("Dữ liệu:", "Sửa cột Kho được giao của đơn này trong tệp đơn hàng."),
-          ("Không có xe nào thuộc kho", "Thêm xe cho kho này, hoặc cho phép kho khác giao đơn."),
-          ("Thiếu tải trọng", "Tách đơn thành nhiều chuyến, hoặc dùng xe tải lớn hơn."),
-          ("Thiếu thể tích", "Tách đơn thành nhiều chuyến, hoặc dùng xe thùng lớn hơn."),
-          ("Khung giờ", "Liên hệ khách để nới giờ nhận hàng (khung hiện tại ngắn hơn thời gian dỡ)."),
-          ("Không kịp khung giờ", "Nới giờ nhận hàng, cho xe xuất phát sớm hơn, hoặc giao từ kho gần hơn."),
-          ("Thiếu năng lực đội xe", "Thêm xe, hoặc dời bớt đơn sang ngày khác."),
-          ("Không xếp được", "Thêm xe, hoặc nới giờ nhận hàng của đơn này.")]
-
-
-def advice(reason: str) -> str:
-    for key, text in ADVICE:
-        if reason.startswith(key):
-            return text
-    return "Xem lại dữ liệu của đơn và đội xe."
 
 
 def _swatch(color: str, size: int = 12) -> QLabel:
@@ -180,6 +135,8 @@ class ResultsMapMixin:
     # =========================================================================================== trang Kết quả
     def _tab_results(self):
         self.geos: Dict[tuple, dict] = {}
+        self._auto: Dict[int, list] = {}       # id phương án: [phương án, trạng thái tự lấy đường]
+        self._auto_sigs: set = set()
         outer = QStackedWidget()
         self.res_outer = outer
         b = Button("Lập kế hoạch", "primary", "play")
@@ -242,6 +199,22 @@ class ResultsMapMixin:
         self.sum_lay = QVBoxLayout(inner)
         self.sum_lay.setContentsMargins(0, 0, 8, 8)
         self.sum_lay.setSpacing(10)
+        # đơn chưa giao được để trên cùng vì là việc cần xử lý trước
+        h2 = QLabel("Đơn chưa giao được")
+        h2.setObjectName("section")
+        self.h_un = h2
+        self.sum_lay.addWidget(h2)
+        self.lbl_un = QLabel("")
+        self.lbl_un.setWordWrap(True)
+        self.sum_lay.addWidget(self.lbl_un)
+        self.tbl_un = make_table()
+        hdr = {"ma_don": "Mã đơn", "ten_khach_hang": "Khách hàng", "khoi_luong_kg": "Khối lượng",
+               "the_tich_m3": "Thể tích (m³)", "kho_phuc_vu": "Kho được giao", "ly_do": "Vì sao chưa giao được",
+               "goi_y": "Cách xử lý"}
+        self.m_un = DataFrameModel(headers=hdr)
+        self.tbl_un.setModel(self.m_un)
+        self.fit_un = FitColumns(self.tbl_un, {"Vì sao chưa giao được": 6, "Cách xử lý": 5}, max_height=420)
+        self.sum_lay.addWidget(self.tbl_un)
         h = QLabel("Phân công theo xe")
         h.setObjectName("section")
         self.sum_lay.addWidget(h)
@@ -253,21 +226,6 @@ class ResultsMapMixin:
         self.lbl_unused.setObjectName("note")
         self.lbl_unused.setWordWrap(True)
         self.sum_lay.addWidget(self.lbl_unused)
-        h2 = QLabel("Đơn chưa giao được")
-        h2.setObjectName("section")
-        self.h_un = h2
-        self.sum_lay.addWidget(h2)
-        self.lbl_un = QLabel("")
-        self.lbl_un.setWordWrap(True)
-        self.sum_lay.addWidget(self.lbl_un)
-        self.tbl_un = make_table()
-        self.tbl_un.setWordWrap(True)
-        hdr = {"ma_don": "Mã đơn", "ten_khach_hang": "Khách hàng", "khoi_luong_kg": "Khối lượng",
-               "the_tich_m3": "Thể tích (m³)", "kho_phuc_vu": "Kho được giao", "ly_do": "Vì sao chưa giao được",
-               "goi_y": "Cách xử lý"}
-        self.m_un = DataFrameModel(headers=hdr)
-        self.tbl_un.setModel(self.m_un)
-        self.sum_lay.addWidget(self.tbl_un)
         self.sum_lay.addStretch(1)
         sc.setWidget(inner)
         self.res_stack.addWidget(sc)
@@ -447,17 +405,12 @@ class ResultsMapMixin:
         raw = unassigned_df(ds, s)
         un = pd.DataFrame({"ma_don": raw["ma_don"], "ten_khach_hang": raw["ten_khach_hang"],
                            "khoi_luong_kg": [f"{_n(x)} kg" if x != "" else "" for x in raw["khoi_luong_kg"]],
-                           "ly_do": raw["ly_do"], "goi_y": [advice(str(x)) for x in raw["ly_do"]]})
+                           "ly_do": raw["ly_do"], "goi_y": [reason_advice(str(x)) for x in raw["ly_do"]]})
         self.lbl_un.hide()
         self.h_un.setVisible(bool(len(un)))
         self.tbl_un.setVisible(bool(len(un)))
         self.m_un.set_df(un)
-        fit_columns(self.tbl_un, 330)
-        self.tbl_un.resizeRowsToContents()
-        for i in range(len(un)):
-            self.tbl_un.setRowHeight(i, self.tbl_un.rowHeight(i) + 12)
-        hgt = 44 + sum(self.tbl_un.rowHeight(i) for i in range(len(un)))
-        self.tbl_un.setFixedHeight(min(520, max(78, hgt)))
+        self.fit_un.apply()
 
         for v in used + unused:
             r = routes.get(v.id)
@@ -546,7 +499,7 @@ class ResultsMapMixin:
         geo = self._geo_for(s.method, vid)
         if geo is None:
             self.lbl_dir.setText("Chưa có chỉ đường cho phương án này. Bấm Lấy đường đi thực tế để lấy tuyến theo "
-                                 f"mạng đường thật (nguồn: {PROVIDER_NAME[self._provider()]}).")
+                                 f"mạng đường thật (nguồn: {PROVIDER_NAME[self._source()]}).")
             return
         if geo.error:
             self.lbl_dir.setText(f"Không lấy được đường thực: {geo.error}")
@@ -592,7 +545,7 @@ class ResultsMapMixin:
         saved = self.settings.value("map_provider", "osm")
         self.seg_provider.set_index(1 if saved == "google" else 0, animate=False)
         self.seg_provider.changed.connect(lambda _=None: self._provider_changed())
-        self.seg_provider.setToolTip("OpenStreetMap: miễn phí, đường thực và chỉ dẫn từ OSRM (cần Internet). "
+        self.seg_provider.setToolTip("OpenStreetMap: miễn phí, hiện ngay trong app, đường đi từ OSRM (cần Internet). "
                                      "Google Maps: cần API key.")
         pl.addWidget(self.seg_provider)
         self.lbl_key = QLabel("")
@@ -643,21 +596,12 @@ class ResultsMapMixin:
         bb.clicked.connect(self.open_map_browser)
         pl.addWidget(bb, 0, Qt.AlignLeft)
         w.addWidget(panel)
-        if HAS_WEB:
-            self.web = QWebEngineView()
-            _install_tile_headers(self.web.page().profile())
-            st = self.web.settings()
-            st.setAttribute(QWebEngineSettings.LocalContentCanAccessRemoteUrls, True)
-            st.setAttribute(QWebEngineSettings.LocalContentCanAccessFileUrls, True)
-            self.web.page().setBackgroundColor(QColor(C["sunk"]))
-            w.addWidget(self.web)
-        else:
-            self.web = None
-            bo = Button("Mở bản đồ trong trình duyệt", "primary", "external")
-            bo.clicked.connect(self.open_map_browser)
-            w.addWidget(EmptyState("map", "Bản đồ sẽ mở trong trình duyệt",
-                                   "Máy này chưa hiển thị được bản đồ ngay trong app. Bản đồ vẫn đầy đủ tuyến, "
-                                   "điểm giao và chỉ đường khi mở bằng trình duyệt.", bo))
+        # Nền OpenStreetMap vẽ thẳng trong app; chỉ Google Maps (khi có API key) mới cần khung web nhúng.
+        self.web = None
+        self.osm_map = OsmMap()
+        self.map_stack = QStackedWidget()
+        self.map_stack.addWidget(self.osm_map)
+        w.addWidget(self.map_stack)
         w.setSizes([320, 1000])
         w.setCollapsible(0, False)
         self._update_key_label()
@@ -667,12 +611,30 @@ class ResultsMapMixin:
     def _provider(self) -> str:
         return PROVIDERS[self.seg_provider.index()][1]
 
+    def _source(self) -> str:
+        """Nguồn thực sự dùng: Google chỉ khi có API key và máy chạy được khung web, còn lại là OpenStreetMap."""
+        return "google" if self._provider() == "google" and key_ok(self._api_key()) and HAS_WEB else "osm"
+
+    def _web_view(self):
+        if self.web is None:
+            self.web = QWebEngineView()
+            st = self.web.settings()
+            st.setAttribute(QWebEngineSettings.LocalContentCanAccessRemoteUrls, True)
+            st.setAttribute(QWebEngineSettings.LocalContentCanAccessFileUrls, True)
+            self.web.page().setBackgroundColor(QColor(C["sunk"]))
+            self.map_stack.addWidget(self.web)
+        return self.web
+
     def _api_key(self) -> str:
         return (self.settings.value("google_api_key", "") or os.environ.get("GOOGLE_MAPS_API_KEY", "")).strip()
 
     def _update_key_label(self):
         if self._provider() == "google":
-            if key_ok(self._api_key()):
+            if key_ok(self._api_key()) and not HAS_WEB:
+                self.lbl_key.setText("Máy này không chạy được khung Google Maps trong app nên bản đồ đang dùng nền "
+                                     "OpenStreetMap.")
+                repolish(self.lbl_key, "warn")
+            elif key_ok(self._api_key()):
                 self.lbl_key.setText("Đã có API key. Nền Google Maps; đường thực và chỉ dẫn từ Google Routes API.")
                 repolish(self.lbl_key, "ok")
             else:
@@ -693,7 +655,7 @@ class ResultsMapMixin:
         return self.solutions.get(self.cb_map_sol.currentText()) if self.solutions else None
 
     def _geo_for(self, method: str, vid: str):
-        d = self.geos.get((method, self._provider()))
+        d = self.geos.get((method, self._source()))
         return d.get(vid) if d else None
 
     def _fill_map_vehicles(self):
@@ -727,32 +689,73 @@ class ResultsMapMixin:
     def _map_focus_changed(self):
         self.refresh_map()
 
-    def refresh_map(self, force_async=False):
+    def refresh_map(self):
         if self.ds is None or not hasattr(self, "veh_map_list"):
             return
-        sol = self._map_solution()
-        prov = self._provider()
-        geos = self.geos.get((sol.method, prov)) if sol else None
+        sol, src = self._map_solution(), self._source()
+        geos = self.geos.get((sol.method, src)) if sol else None
+        if src == "google":
+            if self._write_map_file():
+                self.map_stack.setCurrentWidget(self._web_view())
+                self.web.load(QUrl.fromLocalFile(str(self._map_file)))
+        else:
+            self.map_stack.setCurrentWidget(self.osm_map)
+            self._auto_fetch(sol)
+            bad = [g.vehicle for g in (geos or {}).values() if g.error]
+            note = ("" if sol is None else self._auto.get(id(sol), [None, ""])[1] if geos is None else
+                    f"Chưa lấy được đường đi của {', '.join(bad)}, đang nối thẳng" if bad else "")
+            self.osm_map.set_data(self.ds, sol, geos, self._map_vehicle(), self._hidden(), note)
+
+    def _write_map_file(self) -> bool:
+        """Ghi bản đồ HTML (dùng cho Google Maps và nút mở trong trình duyệt)."""
+        sol, src = self._map_solution(), self._source()
+        geos = self.geos.get((sol.method, src)) if sol else None
         try:
-            html = build_map(self.ds, sol, False, self.ed_osrm.text().strip(), geos=geos,
-                             provider=prov if key_ok(self._api_key()) else "osm", api_key=self._api_key(),
-                             focus=self._map_vehicle(), hidden=self._hidden())
+            html = build_map(self.ds, sol, False, self.ed_osrm.text().strip(), geos=geos, provider=src,
+                             api_key=self._api_key(), focus=self._map_vehicle(), hidden=self._hidden())
+            self._map_file.write_text(html, encoding="utf-8")
         except Exception as exc:  # noqa: BLE001
             self.toast(f"Không vẽ được bản đồ: {exc}", "err")
-            return
-        self._map_done(html, stop=False)
+            return False
+        return True
 
-    def _map_done(self, html, stop=True):
-        if stop:
-            self._stop()
-        self._map_file.write_text(html, encoding="utf-8")
-        if self.web is not None:
-            self.web.load(QUrl.fromLocalFile(str(self._map_file)))
+    def _auto_fetch(self, sol: Optional[Solution]):
+        """Có kế hoạch là tự lấy đường thực từ OSRM ở luồng nền, mỗi phương án một lần, không khóa giao diện.
+        Dùng luồng daemon riêng để không chiếm chỗ của việc khác và không giữ ứng dụng lại khi đóng."""
+        if sol is None or (sol.method, "osm") in self.geos or id(sol) in self._auto:
+            return
+        self._auto = {k: v for k, v in self._auto.items() if self.solutions.get(v[0].method) is v[0]}
+        self._auto[id(sol)] = [sol, "Đang lấy đường đi trên bản đồ…"]
+        sig, ds, url = WorkerSignals(), self.ds, self.ed_osrm.text().strip()
+
+        def done(res):
+            self._auto_sigs.discard(sig)
+            if self.solutions.get(sol.method) is not sol or (sol.method, "osm") in self.geos:
+                return                    # đã đổi dữ liệu, lập lại kế hoạch hoặc người dùng đã lấy trước
+            if any(not g.error for g in res.values()):
+                self.geos[(sol.method, "osm")] = res
+                self._auto.pop(id(sol), None)
+            elif id(sol) in self._auto:
+                self._auto[id(sol)][1] = "Chưa lấy được đường đi, đang nối thẳng. Kiểm tra mạng rồi thử lại"
+            self.refresh_map()
+            self.show_vehicle_detail()
+
+        def job():
+            try:
+                res = fetch_all(ds, sol, "osm", "", url)
+            except Exception as exc:  # noqa: BLE001
+                res = {r.vehicle: RouteGeo(r.vehicle, "osrm", [], [], str(exc)) for r in sol.routes}
+            try:
+                sig.done.emit(res)
+            except RuntimeError:          # ứng dụng đã đóng
+                pass
+        sig.done.connect(done)
+        self._auto_sigs.add(sig)
+        threading.Thread(target=job, daemon=True).start()
 
     def open_map_browser(self):
-        if not self._map_file.exists():
-            self.refresh_map()
-        webbrowser.open(self._map_file.as_uri())
+        if self.ds is not None and self._write_map_file():
+            webbrowser.open(self._map_file.as_uri())
 
     def focus_on_map(self, vid: Optional[str]):
         if vid is None:
@@ -788,12 +791,7 @@ class ResultsMapMixin:
         if s is None or self.ds is None:
             QMessageBox.information(self, APP_NAME, "Chưa có kết quả. Hãy chạy tối ưu trước.")
             return
-        prov = self._provider()
-        if prov == "google" and not key_ok(self._api_key()):
-            QMessageBox.information(self, APP_NAME, "Chưa có Google API key. Hãy cài đặt key, hoặc chọn nguồn "
-                                                    "OpenStreetMap (miễn phí).")
-            self.show_settings()
-            return
+        prov = self._source()             # chưa có Google API key thì dùng OSRM
         if self._is_busy():
             return
         self._start("Đang lấy đường đi thực tế...")
@@ -805,7 +803,9 @@ class ResultsMapMixin:
 
     def _routes_done(self, method, prov, res):
         self._stop()
-        self.geos[(method, prov)] = res
+        old = self.geos.get((method, prov)) or {}      # xe nào lần này lỗi thì giữ đường đã lấy trước đó
+        self.geos[(method, prov)] = {v: old[v] if g.error and v in old and not old[v].error else g
+                                     for v, g in res.items()}
         errs = [g for g in res.values() if g.error]
         self.refresh_map()
         self.show_vehicle_detail()

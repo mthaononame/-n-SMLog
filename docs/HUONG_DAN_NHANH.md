@@ -17,7 +17,7 @@ Phần mềm giúp bạn chia đơn hàng trong ngày cho các xe, sắp thứ t
 
 - **Xem kế hoạch**: mỗi xe một thẻ, gồm giờ rời kho và về kho, thứ tự ghé, mức chở đầy. Bấm vào thẻ để xem lịch trình từng điểm.
 - **In phiếu giao hàng**: mỗi xe một trang A4, có giờ đến dự kiến, giờ khách nhận, địa chỉ, khối lượng và chỗ ký nhận.
-- **Bản đồ**: tuyến của từng xe; nút **Google Maps** mở chỉ đường cho tài xế.
+- **Bản đồ**: tuyến của từng xe trên nền OpenStreetMap, đường đi tự hiện sau khi lập kế hoạch (cần Internet); kéo để di chuyển, lăn chuột để phóng, bấm vào điểm để xem chi tiết; nút **Google Maps** mở chỉ đường cho tài xế.
 - **Xuất Excel**: lưu toàn bộ kế hoạch, kèm phiếu giao hàng.
 
 ## Đọc kế hoạch

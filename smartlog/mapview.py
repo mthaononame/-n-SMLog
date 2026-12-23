@@ -49,13 +49,13 @@ def build_map(ds: Dataset, sol: Optional[Solution] = None, road_geometry: bool =
     lons = [d.lon for d in ds.depots.values()] + [o.lon for o in ds.orders]
     m = folium.Map(location=[sum(lats) / len(lats), sum(lons) / len(lons)], zoom_start=12, control_scale=True,
                    tiles=None)
-    # Nền bản đồ: CARTO Voyager (dữ liệu OpenStreetMap) mặc định vì không đòi Referer như máy chủ tile.openstreetmap.org
-    # (trang chạy từ tệp cục bộ không gửi Referer nên OSM trả ô xám); OSM gốc vẫn chọn được ở góc phải.
-    folium.TileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-                     attr="&copy; OpenStreetMap contributors &copy; CARTO", name="Bản đồ đường phố",
-                     subdomains="abcd", max_zoom=20, control=True).add_to(m)
-    folium.TileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-                     attr="&copy; OpenStreetMap contributors", name="OpenStreetMap", max_zoom=19,
+    # Trang mở từ tệp cục bộ không gửi được Referer nên máy chủ tile.openstreetmap.org từ chối; dùng hai nguồn không
+    # cần Referer và không cần API key (CARTO đòi key từ 25/9/2026).
+    folium.TileLayer("https://tile.openstreetmap.de/{z}/{x}/{y}.png",
+                     attr="&copy; OpenStreetMap contributors, FOSSGIS", name="OpenStreetMap", max_zoom=18,
+                     control=True).add_to(m)
+    folium.TileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+                     attr="Esri, HERE, Garmin, &copy; OpenStreetMap contributors", name="Esri", max_zoom=19,
                      control=True, show=False).add_to(m)
     m.fit_bounds([[min(lats), min(lons)], [max(lats), max(lons)]], padding=(20, 20))
     colors = vehicle_colors(ds)

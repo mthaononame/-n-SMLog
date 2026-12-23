@@ -19,7 +19,7 @@ hoạch xe nào chở đơn nào theo thứ tự nào, kèm bản đồ, chứng
 │ (đọc)     (kiểm tra)    (OSRM)    (OR-Tools) (tự kiểm)   export                     │
 └──────┬───────────────────────┬──────────────────────────────────────────────────────┘
        │                       │ HTTP
-  Tệp CSV trong thư mục   Máy chủ OSRM (Table, Route) · ô bản đồ CARTO/OSM · Google (tùy chọn)
+  Tệp CSV trong thư mục   Máy chủ OSRM (Table, Route) · ô bản đồ OSM/Esri · Google (tùy chọn)
 ```
 
 ## 2. Module
@@ -55,7 +55,7 @@ hoạch xe nào chở đơn nào theo thứ tự nào, kèm bản đồ, chứng
 - **CSV:** cột và đơn vị mô tả ở [DATA_GUIDE.md](DATA_GUIDE.md) và `data/giai_thich_cot.csv`.
 - **OSRM:** `GET /table/v1/driving/{lon,lat;...}?annotations=distance,duration` và `GET /route/v1/driving/...`.
   Địa chỉ máy chủ đổi được trong app (Cài đặt bản đồ) hoặc bằng biến môi trường `SMARTLOG_OSRM_URL`.
-- **Ô bản đồ:** CARTO Voyager (mặc định), OpenStreetMap; **Google Maps** chỉ khi người dùng nhập API key.
+- **Ô bản đồ:** OpenStreetMap (trong app, `ui/osm_map.py`), dự phòng OSM Đức và Esri (đều không cần key); **Google Maps** chỉ khi người dùng nhập API key.
 
 ## 5. Mô hình tối ưu (tóm tắt)
 

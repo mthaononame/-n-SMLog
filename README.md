@@ -100,7 +100,7 @@ Kế hoạch phải thỏa các ràng buộc cứng:
 │ (đọc)     (kiểm tra)    (OSRM)    (OR-Tools) (tự kiểm)   export                     │
 └──────┬───────────────────────┬──────────────────────────────────────────────────────┘
        │                       │ HTTP
-  Tệp CSV trong thư mục   Máy chủ OSRM (Table, Route) · ô bản đồ CARTO/OSM · Google (tùy chọn)
+  Tệp CSV trong thư mục   Máy chủ OSRM (Table, Route) · ô bản đồ OSM/Esri · Google (tùy chọn)
 ```
 
 Luồng dữ liệu: `load_dataset` → `validate_folder` (có ERROR thì dừng) → `road_matrix` (đã lưu hoặc lấy từ OSRM)
@@ -188,7 +188,7 @@ Người phát triển:
 ```bash
 pip install -r requirements-dev.txt
 ruff check smartlog tests tools main.py         # kiểm tra mã
-python -m pytest --cov                          # 52 kiểm thử + độ phủ
+python -m pytest --cov                          # 101 kiểm thử + độ phủ
 python tools/chay_solomon.py --time 60          # kiểm chứng trên bộ Solomon (khoảng 12 phút)
 run_kiem_thu_mo_rong.bat                        # 45 kịch bản mở rộng (khoảng 20 phút)
 ```
@@ -274,7 +274,7 @@ Chi tiết: [docs/KIEM_CHUNG_SOLOMON.md](docs/KIEM_CHUNG_SOLOMON.md).
 
 | Hạng mục | Kết quả |
 |---|---|
-| Kiểm thử tự động | 52 kiểm thử qua; độ phủ lõi 84% |
+| Kiểm thử tự động | 101 kiểm thử qua; độ phủ lõi 84% |
 | Trường hợp kiểm thử TC01–TC10 | Đều đạt |
 | Kiểm thử mở rộng | 45 kịch bản: quy mô 1–300 đơn, 13 tình huống biên, 18 lỗi nhập liệu, một tuần vận hành |
 | Lỗi tìm và sửa trong debug | 5 lỗi, gồm 2 lỗi bảo mật ([docs/BAO_CAO_DEBUG.md](docs/BAO_CAO_DEBUG.md)) |

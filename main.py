@@ -33,8 +33,8 @@ def _fix_qt_plugin_path():
         return s
     os.environ["QT_PLUGIN_PATH"] = short(plugins)
     os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = short(plugins / "platforms")
-    # QtWebEngine (khung bản đồ): chỉ rõ tiến trình phụ và tài nguyên. Nếu không có, hoặc đường dẫn có dấu mà Windows
-    # không cấp được tên ngắn, tắt khung bản đồ trong app (bản đồ mở bằng trình duyệt) thay vì để Qt dừng chương trình.
+    # QtWebEngine (chỉ dùng cho nền Google Maps; bản đồ OpenStreetMap vẽ thẳng bằng Qt): chỉ rõ tiến trình phụ và tài
+    # nguyên. Nếu không có, hoặc đường dẫn có dấu mà Windows không cấp được tên ngắn, tắt khung web để Qt không dừng app.
     proc = binp / ("QtWebEngineProcess.exe" if sys.platform.startswith("win") else "QtWebEngineProcess")
     if not proc.is_file():
         proc = base / "libexec" / "QtWebEngineProcess"

@@ -3,6 +3,18 @@
 Ghi theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số phiên bản theo
 [Semantic Versioning](https://semver.org/lang/vi/).
 
+## [Chưa phát hành]
+### Sửa
+- Trang Bản đồ hiện ngay trong app trên mọi máy: nền OpenStreetMap vẽ thẳng bằng Qt (`smartlog/ui/osm_map.py`), không
+  còn phụ thuộc QtWebEngine nên không phải mở trình duyệt, không cần Google API key.
+- Bỏ nền CARTO (đòi API key từ 25/9/2026); app thử lần lượt OpenStreetMap, OpenStreetMap Đức và Esri, không cần key,
+  lý do một nguồn từ chối được ghi vào `logs/smartlog.log`.
+- Cột Cách xử lý của đơn chưa giao được không còn bị đẩy ra ngoài khung khi cửa sổ hẹp; phần này nằm trên cùng trang Kế hoạch.
+### Thêm
+- Gợi ý cách xử lý cho từng lỗi ở trang Kiểm tra dữ liệu và khi bấm vào đơn chưa giao trên bản đồ (`smartlog/advice.py`).
+- Lập kế hoạch xong là tự lấy đường đi thực tế từ OSRM và vẽ lên bản đồ; ô bản đồ đã xem được lưu trên máy 30 ngày.
+- Kiểm thử khung bản đồ (`tests/test_osm_map.py`).
+
 ## [1.1.0] - 2026-12-19
 ### Thêm
 - Kiểm chứng bộ giải trên bộ chuẩn quốc tế Solomon (`smartlog/solomon.py`, `tools/chay_solomon.py`,

@@ -1029,9 +1029,12 @@ class Meter(QWidget):
     def showEvent(self, e):
         if not self._shown:
             self._shown = True
-            QTimer.singleShot(self._delay, lambda: anim(
+            t = QTimer(self)              # thuộc về thanh này nên bị hủy theo khi lập lại kế hoạch
+            t.setSingleShot(True)
+            t.timeout.connect(lambda: anim(
                 self, 0.0, min(100.0, self.pct), 750, lambda v: (setattr(self, "_v", v), self.update()),
                 QEasingCurve.OutQuart))
+            t.start(self._delay)
         super().showEvent(e)
 
     def paintEvent(self, _):
