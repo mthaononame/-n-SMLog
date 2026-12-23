@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """Khung bản đồ OpenStreetMap trong app: phép chiếu, lấy và lưu ô bản đồ, vẽ tuyến khi không có QtWebEngine."""
 import os
+import struct
 import time
+import zlib
 from types import SimpleNamespace
 
 import pytest
@@ -9,8 +11,8 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PyQt5.QtWidgets")
 
-from PyQt5.QtCore import QBuffer, QByteArray, QIODevice, Qt  # noqa: E402
-from PyQt5.QtGui import QColor, QImage  # noqa: E402
+from PyQt5.QtCore import Qt  # noqa: E402
+from PyQt5.QtGui import QColor  # noqa: E402
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 
 from smartlog import app_root  # noqa: E402
@@ -23,14 +25,13 @@ from smartlog.ui import osm_map  # noqa: E402
 BASE = app_root() / "data" / "du_lieu_goc"
 
 
-def png(color="#88CC88"):
-    img = QImage(256, 256, QImage.Format_RGB32)
-    img.fill(QColor(color))
-    b = QByteArray()
-    buf = QBuffer(b)
-    buf.open(QIODevice.WriteOnly)
-    img.save(buf, "PNG")
-    return bytes(b)
+def png(rgb=(0x88, 0xCC, 0x88), size=256):
+    """Ảnh PNG một màu, tạo bằng thư viện chuẩn để không cần QApplication."""
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+    rows = (b"\x00" + bytes(rgb) * size) * size
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
 @pytest.fixture(scope="module")
@@ -45,7 +46,7 @@ def test_project():
 
 
 @pytest.fixture(autouse=True)
-def fresh_sources():
+def fresh_sources(app):
     osm_map._paused.clear()
     osm_map._errors.clear()
 
