@@ -9,6 +9,7 @@ Ghi theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số p
   còn phụ thuộc QtWebEngine nên không phải mở trình duyệt, không cần Google API key.
 - Bỏ nền CARTO (đòi API key từ 25/9/2026); app thử lần lượt OpenStreetMap, OpenStreetMap Đức và Esri, không cần key,
   lý do một nguồn từ chối được ghi vào `logs/smartlog.log`.
+- Khóa PyQt5 dưới 5.15.12: bản 5.15.12 làm Python sập ngay khi tạo cửa sổ, nên máy cài mới không mở được app.
 - Cột Cách xử lý của đơn chưa giao được không còn bị đẩy ra ngoài khung khi cửa sổ hẹp; phần này nằm trên cùng trang Kế hoạch.
 ### Thêm
 - Gợi ý cách xử lý cho từng lỗi ở trang Kiểm tra dữ liệu và khi bấm vào đơn chưa giao trên bản đồ (`smartlog/advice.py`).
