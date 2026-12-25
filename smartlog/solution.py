@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 from .matrix import Matrix
-from .models import Dataset, Order, Vehicle, fmt_hhmm
+from .models import Dataset, Order, Vehicle, fmt_hhmm, fmt_num
 
 # Trạng thái tổng (báo cáo Mục IV.5)
 FEASIBLE = "FEASIBLE"
@@ -153,9 +153,9 @@ def diagnose(ds: Dataset, mx: Matrix, o: Order, used_kg: Optional[Dict[str, floa
     mk = max(v.cap_kg for v in cands)
     mm = max(v.cap_m3 for v in cands)
     if o.kg > mk:
-        return f"Thiếu tải trọng: đơn {_n(o.kg)} kg > tải trọng lớn nhất {_n(mk)} kg của xe hợp lệ"
+        return f"Thiếu tải trọng: đơn {fmt_num(o.kg)} kg > tải trọng lớn nhất {fmt_num(mk)} kg của xe hợp lệ"
     if o.m3 > mm:
-        return f"Thiếu thể tích: đơn {_n(o.m3)} m³ > thể tích lớn nhất {_n(mm)} m³ của xe hợp lệ"
+        return f"Thiếu thể tích: đơn {fmt_num(o.m3)} m³ > thể tích lớn nhất {fmt_num(mm)} m³ của xe hợp lệ"
     if o.tw_start + o.service > o.tw_end:
         return f"Khung giờ {o.window_text} ngắn hơn thời gian dỡ {o.service} phút"
     time_ok = False
@@ -174,23 +174,12 @@ def diagnose(ds: Dataset, mx: Matrix, o: Order, used_kg: Optional[Dict[str, floa
     cap_m3 = sum(v.cap_m3 for v in cands)
     parts = []
     if tot_kg > cap_kg:
-        parts.append(f"tổng khối lượng {tot_kg:,.1f} kg > tổng tải trọng {cap_kg:,.0f} kg")
+        parts.append(f"tổng khối lượng {fmt_num(tot_kg, 1)} kg > tổng tải trọng {fmt_num(cap_kg, 0)} kg")
     if tot_m3 > cap_m3:
-        parts.append(f"tổng thể tích {tot_m3:,.2f} m³ > tổng thể tích {cap_m3:,.0f} m³")
+        parts.append(f"tổng thể tích {fmt_num(tot_m3, 2)} m³ > tổng thể tích {fmt_num(cap_m3, 0)} m³")
     if parts:
-        return ("Thiếu năng lực đội xe: " + "; ".join(parts)).replace(",", "X").replace(".", ",").replace("X", ".")
+        return "Thiếu năng lực đội xe: " + "; ".join(parts)
     return "Không xếp được cùng các đơn khác trong tải trọng, thể tích và khung giờ còn lại"
-
-
-def _n(x: float) -> str:
-    """Số kiểu Việt Nam, bỏ phần thập phân thừa: 2900 -> '2.900', 7.25 -> '7,25'."""
-    s = f"{x:,.3f}".rstrip("0").rstrip(".")
-    return s.replace(",", "X").replace(".", ",").replace("X", ".")
-
-
-def fmt_reason_num(x: float, nd: int = 1) -> str:
-    s = f"{x:,.{nd}f}"
-    return s.replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 __all__ = ["Stop", "Route", "Solution", "schedule_route", "diagnose", "fmt_hhmm",

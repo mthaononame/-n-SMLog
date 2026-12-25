@@ -19,8 +19,8 @@ pre-commit install               :: tự kiểm tra mã mỗi lần commit
 ruff check smartlog tests tools main.py
 python -m pytest --cov
 ```
-- Sửa lõi tối ưu (`solver.py`, `solution.py`, `matrix.py`): chạy thêm `python tools\chay_solomon.py --time 30 c101 r101 rc101`
-  và kiểm tra số liệu Bảng 6.8 không đổi (kiểm thử `test_base_dataset` đã khóa 82,15 km).
+- Sửa lõi tối ưu (`ils.py`, `solver.py`, `solution.py`, `matrix.py`): chạy thêm `python tools\chay_solomon.py --time 30 c101 r101 rc101`
+  và kiểm tra số liệu Bảng 7.8 không đổi (`tests/test_ils.py` khóa 2 xe, 82,15 km trên bộ gốc).
 - Sửa giao diện: chụp màn hình các trang ở 1366×768 và 1920×1080.
 
 ## Quy ước mã

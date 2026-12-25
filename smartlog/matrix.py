@@ -3,19 +3,20 @@
 
 Dùng nguyên bản thư viện của TV4: travel_lookup.TravelMatrix (lưu trữ, tra cứu) và OSRMProvider trong
 build_travel_matrix.py (quãng đường, thời gian theo mạng đường OpenStreetMap). Ứng dụng KHÔNG dùng khoảng cách
-đường chim bay để lập kế hoạch: mỗi bộ dữ liệu có sẵn travel_matrix.csv lấy từ OSRM; bộ dữ liệu mới thì lấy từ
-OSRM ở lần mở đầu tiên (cần Internet) rồi lưu lại, các lần sau chạy không cần mạng và ra cùng số liệu.
+đường chim bay để lập kế hoạch: mỗi bộ dữ liệu có sẵn travel_matrix.csv lấy từ OSRM; bộ dữ liệu mới, hoặc bộ có
+tọa độ vừa sửa, thì lấy từ OSRM (cần Internet) rồi lưu lại, các lần sau chạy không cần mạng và ra cùng số liệu.
 Hàm build_estimate chỉ còn để đối chiếu trong kiểm thử, không được giao diện dùng.
 """
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import math
 import warnings
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 import numpy as np
 import pandas as pd
@@ -84,6 +85,19 @@ class Matrix:
         if miss:
             raise MatrixMismatch(f"Ma trận thiếu {len(miss)} địa điểm của bộ dữ liệu, ví dụ: {', '.join(miss[:6])}. "
                                  "Hãy tạo lại ma trận cho bộ dữ liệu này.")
+
+    def scaled(self, factor: float) -> "Matrix":
+        """Bản sao có thời gian di chuyển nhân `factor`, quãng đường giữ nguyên; ma trận gốc không đổi.
+
+        OSRM cho thời gian khi đường thông thoáng. Nhân thời gian trước khi xếp xe thì khung giờ, giờ hết ca và giờ
+        đến trong kế hoạch đều tính theo thời gian đã nhân."""
+        if not (factor > 0 and np.isfinite(factor)):
+            raise ValueError("Hệ số thời gian phải là số dương")
+        m = copy.copy(self)
+        m.time_s = np.ceil(self.time_s * float(factor) - 1e-9).astype(np.int64)
+        m.time_min = np.ceil(m.time_s / 60.0).astype(np.int64)
+        m.meta = dict(self.meta, he_so_thoi_gian=float(factor))
+        return m
 
     def km_table(self) -> pd.DataFrame:
         return pd.DataFrame(self.dist_m / 1000.0, index=self.ids, columns=self.ids).round(2)
@@ -164,21 +178,53 @@ class NoRoadMatrix(Exception):
     """Chưa có quãng đường thực cho bộ dữ liệu và không lấy được từ OSRM."""
 
 
+def moved_locations(ds: Dataset, m: Matrix, tol_deg: float = 1e-5) -> List[str]:
+    """Mã các địa điểm có tọa độ khác lúc lấy quãng đường, theo locations.csv lưu cạnh ma trận (1e-5 độ là khoảng 1 m).
+
+    Không có locations.csv thì không so được và trả về danh sách rỗng."""
+    locs = m.tm.locations
+    if locs is None or not {"ma_vi_tri", "vi_do", "kinh_do"} <= set(locs.columns):
+        return []
+    was = {str(r.ma_vi_tri).strip(): (float(r.vi_do), float(r.kinh_do)) for r in locs.itertuples()}
+    return [p.id for p in [*ds.depots.values(), *ds.orders]
+            if p.id in was and max(abs(p.lat - was[p.id][0]), abs(p.lon - was[p.id][1])) > tol_deg]
+
+
 def saved_road_matrix(ds: Dataset) -> Optional[Matrix]:
-    """travel_matrix.csv trong thư mục dữ liệu nếu là quãng đường thực (OSRM, Google) và phủ đủ địa điểm.
-    Tệp ước lượng đường chim bay bị bỏ qua."""
+    """travel_matrix.csv trong thư mục dữ liệu nếu là quãng đường thực (OSRM, Google), phủ đủ địa điểm và tọa độ
+    chưa đổi từ lúc lấy. Tệp ước lượng đường chim bay bị bỏ qua."""
     p = find_saved_matrix(ds)
     if p is None:
         return None
     try:
         m = load_csv(p, ds)
+        if m.is_estimate or m.source in ("", "hon_hop"):
+            return None
+        moved = moved_locations(ds, m)
     except Exception:  # noqa: BLE001
         return None
-    return None if (m.is_estimate or m.source in ("", "hon_hop")) else m
+    if moved:
+        _log.info("Tọa độ của %s đã đổi, quãng đường đã lưu của %s không còn đúng", ", ".join(moved[:6]), ds.name)
+        return None
+    return m
+
+
+def moved_note(ds: Dataset) -> str:
+    """Câu báo khi quãng đường đã lưu bị bỏ vì tọa độ đổi; rỗng nếu không phải trường hợp này."""
+    p = find_saved_matrix(ds)
+    try:
+        m = load_csv(p, ds) if p is not None else None
+        moved = moved_locations(ds, m) if m is not None and not m.is_estimate else []
+    except Exception:  # noqa: BLE001
+        moved = []
+    if not moved:
+        return ""
+    more = f" và {len(moved) - 4} địa điểm khác" if len(moved) > 4 else ""
+    return f"Tọa độ của {', '.join(moved[:4])}{more} đã đổi nên phải lấy lại quãng đường."
 
 
 def road_matrix(ds: Dataset, base_url: str = OSRM_URL, save: bool = True, timeout: float = 30.0) -> Matrix:
-    """Quãng đường thực của bộ dữ liệu: bản đã lưu nếu có, nếu không thì lấy từ OSRM và lưu vào thư mục dữ liệu."""
+    """Quãng đường thực của bộ dữ liệu: bản đã lưu nếu còn đúng, nếu không thì lấy từ OSRM và lưu vào thư mục dữ liệu."""
     m = saved_road_matrix(ds)
     if m is not None:
         return m
@@ -188,9 +234,9 @@ def road_matrix(ds: Dataset, base_url: str = OSRM_URL, save: bool = True, timeou
     except Exception as exc:  # noqa: BLE001
         _log.warning("Không lấy được ma trận OSRM cho %s: %s", ds.name, exc)
         raise NoRoadMatrix(
-            "Chưa có quãng đường thực cho bộ dữ liệu này và không lấy được từ máy chủ OSRM "
-            f"({str(exc).rstrip('.')}). Kết nối Internet rồi mở lại bộ dữ liệu, hoặc nạp tệp travel_matrix.csv "
-            "đường thực ở trang Quãng đường.") from exc
+            (moved_note(ds) + " " if moved_note(ds) else "Chưa có quãng đường thực cho bộ dữ liệu này. ")
+            + f"Không lấy được từ máy chủ OSRM ({str(exc).rstrip('.')}). Kết nối Internet rồi mở lại bộ dữ liệu, "
+            "hoặc nạp tệp travel_matrix.csv đường thực ở trang Quãng đường.") from exc
     if save:
         try:
             m.save(ds.folder, ds)

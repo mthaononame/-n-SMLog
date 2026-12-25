@@ -22,7 +22,7 @@ MARK = VENV / ".requirements.sha256"
 
 def main():
     if sys.version_info < (3, 10):
-        sys.exit(f"Cần Python 3.10 - 3.13, đang dùng {sys.version.split()[0]}")
+        sys.exit(f"Cần Python 3.10 - 3.14, đang dùng {sys.version.split()[0]}")
     if not PY.exists():
         print("Tạo môi trường .venv ...", flush=True)
         venv.EnvBuilder(with_pip=True).create(VENV)
@@ -32,11 +32,24 @@ def main():
         write_pointer()
         return
     print("Cài thư viện (lần đầu mất vài phút, cần Internet) ...", flush=True)
-    subprocess.check_call([str(PY), "-m", "pip", "install", "--upgrade", "pip"])
-    subprocess.check_call([str(PY), "-m", "pip", "install", "-r", str(REQ)])
+    subprocess.call([str(PY), "-m", "pip", "install", "--upgrade", "pip"])      # không nâng được pip thì vẫn cài tiếp
+    if subprocess.call([str(PY), "-m", "pip", "install", "-r", str(REQ)]) != 0:
+        if not usable():
+            sys.exit("Không cài được thư viện. Kiểm tra kết nối Internet rồi chạy lại.")
+        # Đã cài từ trước nhưng danh sách thư viện vừa đổi mà máy không có mạng: vẫn mở app, lần sau có mạng sẽ cập nhật.
+        print("Chưa cập nhật được thư viện (cần Internet). Dùng tạm bộ đã cài trên máy.")
+        write_pointer()
+        return
     MARK.write_text(digest)
     write_pointer()
     print("Đã cài xong thư viện.")
+
+
+def usable():
+    """Môi trường đã cài có đủ thư viện để mở app và lập kế hoạch không (PyVRP hoặc OR-Tools)."""
+    code = ("import PyQt5.QtWidgets, numpy, pandas, requests, folium, openpyxl\n"
+            "try:\n    import pyvrp\nexcept ImportError:\n    import ortools")
+    return subprocess.call([str(PY), "-c", code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
 
 
 def write_pointer():

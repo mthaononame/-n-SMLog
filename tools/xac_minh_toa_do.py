@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Xác minh tọa độ các điểm giao D01-D28 trên bản đồ OpenStreetMap (việc còn lại của TV1, Bảng 7.1).
+"""Xác minh tọa độ các điểm giao D01-D28 trên bản đồ OpenStreetMap (việc còn lại của TV1, Bảng 8.1).
 
 Với mỗi điểm giao (lấy từ S01-S05, mỗi mã một lần):
 1. Tìm tên địa điểm và khu vực trên Nominatim (bộ tìm địa chỉ của OpenStreetMap), so tọa độ tìm được với tọa độ

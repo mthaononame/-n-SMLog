@@ -9,7 +9,7 @@ import sys
 import tempfile
 import webbrowser
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import pandas as pd
 from PyQt5.QtCore import QLocale, QSettings, QThreadPool, Qt, QTimer
@@ -31,6 +31,7 @@ from ..export import export_all, kpi_df
 from ..mapview import build_map
 from ..models import DataLoadError, Dataset, load_dataset
 from ..solution import Solution
+from ..ils import ils_available, solve_plan
 from ..solver import FIRST_SOLUTIONS, METAHEURISTICS, ortools_available, recommended_time_limit, solve_ortools
 from . import theme
 from .components import (Button, ChoiceCard, EmptyState, IconButton, NavRail, ProgressLine, RouteStepper, Segmented,
@@ -50,6 +51,10 @@ except Exception:  # noqa: BLE001
 LEVEL_COLOR = {"ERROR": C["err_soft"], "WARNING": C["warn_soft"], "INFO": "#EEF3F9"}
 ORG = "SmartLogistics"
 MAP_PAGE = 6
+
+# Tình trạng đường: hệ số nhân thời gian chạy xe của OSRM. Mức 2 lần theo trung vị thời gian thực / OSRM của 18.896 chặng
+# Delhivery (docs/SO_SANH_THUAT_TOAN.md); chưa đo được riêng cho TP.HCM.
+ROAD_LEVELS = (("Đường thông thoáng", 1.0), ("Đường đông: chậm 1,5 lần", 1.5), ("Kẹt xe: chậm 2 lần", 2.0))
 
 # (tiêu đề trang, biểu tượng, chú thích khi rê chuột vào tiêu đề, nhãn trên thanh điều hướng, thuộc chế độ nâng cao)
 PAGES = [("Bắt đầu", "home", "Ba bước để có kế hoạch giao hàng trong ngày.", "Bắt đầu", False),
@@ -101,6 +106,10 @@ def _load_road_file(path, ds):
     if m.is_estimate:
         raise ValueError("Tệp này là ma trận ước lượng theo đường chim bay. Ứng dụng chỉ dùng quãng đường thực: "
                          "chọn Đường thực OSRM hoặc một tệp travel_matrix.csv lấy từ OSRM.")
+    moved = mxmod.moved_locations(ds, m)
+    if moved:
+        raise ValueError(f"Tệp này được lấy cho tọa độ khác của {', '.join(moved[:4])}. Hãy chọn Đường thực OSRM để lấy "
+                         "lại quãng đường.")
     return m
 
 
@@ -121,8 +130,12 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.pool = QThreadPool.globalInstance()
         self.ds: Optional[Dataset] = None
         self.ds_desc = ""
+        self._last_load: Optional[Tuple[Path, str, str]] = None     # bộ vừa mở (thư mục, tên, mô tả), kể cả khi đọc lỗi
+        self.load_error = ""         # lý do bộ vừa mở không đọc được
         self.issues: List[valmod.Issue] = []
         self.matrix: Optional[mxmod.Matrix] = None
+        self._moved_note = ""        # quãng đường đã lưu bị bỏ vì tọa độ trong tệp dữ liệu vừa sửa
+        self._plan_factor = self._next_factor = 1.0     # hệ số thời gian chạy xe của kế hoạch đang có
         self.solutions: Dict[str, Solution] = {}
         self.planned_at = ""
         self.busy = False
@@ -182,8 +195,8 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         sv.addWidget(self.nav)
         sv.addStretch(1)
         self.sw_adv = Switch("Chế độ nâng cao")
-        self.sw_adv.setToolTip("Hiện thêm các trang chuyên sâu: kiểm tra dữ liệu chi tiết, quãng đường (ma trận), "
-                               "thiết lập thuật toán và so sánh phương án")
+        self.sw_adv.setToolTip("Hiện thêm ba trang chuyên sâu: kiểm tra dữ liệu chi tiết, quãng đường (ma trận) và "
+                               "thiết lập thuật toán")
         sv.addWidget(self.sw_adv)
         bhelp = Button("Hướng dẫn sử dụng", "ghost", "help")
         bhelp.align_left = True
@@ -364,6 +377,14 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         add(0, "fix", "Xem lỗi cần sửa", "secondary", "alert", lambda: self.tabs.setCurrentIndex(2))
         add(0, "open", "Chọn dữ liệu khác", "secondary", "folder", self.open_folder,
             "Mở thư mục có depots.csv, vehicles.csv, orders.csv (hoặc dùng Nhập từ Excel trong menu ⋯)")
+        self.cb_road = QComboBox()
+        for text, k in ROAD_LEVELS:
+            self.cb_road.addItem(text, k)
+        self.cb_road.setMinimumWidth(250)
+        self.cb_road.setToolTip("OSRM tính thời gian khi đường thông thoáng. Chọn mức chậm hơn để kế hoạch chừa thêm "
+                                "thời gian chạy xe; quãng đường không đổi.")
+        self.cb_road.currentIndexChanged.connect(self._road_changed)
+        self.wf[1].add_action(self.cb_road)
         add(1, "solve", "Lập kế hoạch", "primary", "play", self.run_solve)
         add(2, "res", "Xem kế hoạch", "secondary", "result", lambda: self.tabs.setCurrentIndex(RESULT_PAGE))
         add(2, "print", "In phiếu giao hàng", "secondary", "printer", lambda: self.print_sheets())
@@ -372,9 +393,32 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         lay.addStretch(1)
         return w
 
+    def _overview_unreadable(self):
+        """Trang Bắt đầu khi bộ dữ liệu không đọc được: nêu lỗi, khóa các bước sau."""
+        self.lbl_ds_title.setText(self._last_load[1])
+        self.lbl_ds_title.setToolTip(f"Thư mục: {self._data_folder()}")
+        for card in self.cards.values():
+            card.set("–", "")
+        why = f"Không đọc được dữ liệu: {self.load_error.rstrip('.')}. Sửa tệp, lưu lại rồi bấm Tải lại (F5)."
+        for k, state in (("data", "err"), ("valid", "todo"), ("matrix", "todo"), ("solve", "todo")):
+            self._set_step(k, state, why if state == "err" else "")
+        for step, state in zip(self.wf, ("err", "todo", "todo")):
+            step.set(state, why if state == "err" else "", False)
+        for key in ("solve", "res", "print", "export"):
+            self.wf_btn[key].setEnabled(False)
+        self.wf_btn["solve"].setText("Lập kế hoạch")
+        self.wf_btn["fix"].setText("Xem lỗi cần sửa")
+        self.wf_btn["fix"].setVisible(bool(valmod.counts(self.issues)["ERROR"]))
+        for key, bt in self.wf_btn.items():
+            bt.kind = "primary" if key == "fix" else ("ghost" if key in ("data", "export") else "secondary")
+            bt.update()
+        self.lbl_notes.setVisible(False)
+
     def refresh_overview(self):
         ds = self.ds
         if ds is None:
+            if self.load_error:
+                self._overview_unreadable()
             return
         t = ds.totals()
         self.lbl_ds_title.setText(f"{ds.name}")
@@ -532,7 +576,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         return w
 
     def refresh_data_tables(self):
-        f = Path(self.ds.folder)
+        f = self._data_folder()
         self.lbl_data_path.setText(f"Thư mục: {f}")
         for k, (name, model, table) in enumerate((("orders", self.m_ord, self.tbl_ord),
                                                   ("vehicles", self.m_veh, self.tbl_veh),
@@ -570,17 +614,23 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.tbl_val = make_table()
         self.m_val = DataFrameModel(row_color=lambda r: LEVEL_COLOR.get(r.get("Mức", ""), None))
         self.tbl_val.setModel(self.m_val)
-        self.fit_val = FitColumns(self.tbl_val, {"Nội dung": 6, "Cách xử lý": 5})
+        self.fit_val = FitColumns(self.tbl_val, {"Nội dung": 6, "Cách xử lý": 5}, shrink={"Mã": 90, "Cột": 100})
         lay.addWidget(self.tbl_val, 1)
         lay.addStretch(0)
         return w
 
     def run_validation(self, silent=False):
-        if not self._need_ds():
+        folder = self._data_folder()
+        if folder is None:
+            self._need_ds()
             return
-        self.issues = valmod.validate_folder(self.ds.folder, self.ds.name)
+        try:
+            self.issues = valmod.validate_folder(folder, self._last_load[1])
+        except Exception as exc:  # noqa: BLE001 - tệp hỏng tới mức chương trình kiểm tra cũng không đọc được
+            self.issues = []
+            self.load_error = self.load_error or f"{type(exc).__name__}: {exc}"
         df = pd.DataFrame([{"Mức": i.level, "Tệp": i.file, "Dòng": i.line, "Cột": i.column, "Mã": i.code,
-                            "Nội dung": i.message, "Cách xử lý": issue_advice(i.code, i.column)} for i in self.issues],
+                            "Nội dung": valmod.readable(i.message), "Cách xử lý": issue_advice(i.code, i.column)} for i in self.issues],
                           columns=["Mức", "Tệp", "Dòng", "Cột", "Mã", "Nội dung", "Cách xử lý"])
         self.m_val.set_df(df)
         self.tbl_val.setVisible(len(df) > 0)
@@ -589,6 +639,9 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         if n["ERROR"]:
             self.lbl_val.setText(f"Có {n['ERROR']} lỗi phải sửa trước khi lập kế hoạch, kèm {n['WARNING']} cảnh báo "
                                  f"và {n['INFO']} ghi chú. Các dòng tô đỏ bên dưới cho biết tệp, dòng và cột cần sửa.")
+            repolish(self.lbl_val, "err")
+        elif self.ds is None:
+            self.lbl_val.setText(f"Không đọc được dữ liệu: {self.load_error}")
             repolish(self.lbl_val, "err")
         elif n["WARNING"]:
             self.lbl_val.setText(f"Dữ liệu hợp lệ nhưng có {n['WARNING']} cảnh báo: có thể không giao hết đơn. "
@@ -604,7 +657,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
     def save_validation(self):
         if not self.issues and not self._need_ds():
             return
-        p, _ = QFileDialog.getSaveFileName(self, "Lưu báo cáo kiểm tra", str(Path(self.ds.folder) / "validation_report.csv"),
+        p, _ = QFileDialog.getSaveFileName(self, "Lưu báo cáo kiểm tra", str(self._data_folder() / "validation_report.csv"),
                                            "CSV (*.csv)")
         if p:
             valmod.save_report(self.issues, p)
@@ -694,7 +747,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         wk = Worker(fn, *args)
         wk.signals.done.connect(self._matrix_done)
         wk.signals.failed.connect(lambda e: self._failed("Không tạo được ma trận", e))
-        self.pool.start(wk)
+        self._run_job(wk)
 
     def _fetch_road_matrix(self):
         """Bộ dữ liệu chưa có quãng đường thực: lấy từ OSRM (cần Internet) và lưu vào thư mục dữ liệu."""
@@ -705,13 +758,14 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         wk = Worker(mxmod.road_matrix, ds, self.ed_osrm.text().strip())
         wk.signals.done.connect(self._matrix_done)
         wk.signals.failed.connect(self._road_failed)
-        self.pool.start(wk)
+        self._run_job(wk)
 
     def _road_failed(self, err):
         self._stop()
         self.matrix = None
-        self.matrix_error = ("Chưa có quãng đường thực: cần Internet ở lần mở đầu tiên của bộ dữ liệu này. "
-                             "Kết nối mạng rồi bấm Tải lại (F5), hoặc nạp tệp travel_matrix.csv ở trang Quãng đường.")
+        self.matrix_error = ((self._moved_note or "Chưa có quãng đường thực: cần Internet ở lần mở đầu tiên của bộ dữ "
+                              "liệu này.") + " Kết nối mạng rồi bấm Tải lại (F5), hoặc nạp tệp travel_matrix.csv ở "
+                             "trang Quãng đường.")
         self._log(f"Không lấy được quãng đường thực: {err}")
         self.refresh_matrix_table()
         self.refresh_overview()
@@ -733,8 +787,10 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.refresh_overview()
         self.statusBar().showMessage(f"Ma trận: {m.source_label}", 8000)
         had = bool(getattr(self, "_had_solutions", False))
-        self.toast(f"Đã có quãng đường: {m.source_label}." + (" Các kết quả cũ đã được xóa vì quãng đường thay đổi."
-                                                               if had else ""))
+        moved, self._moved_note = self._moved_note, ""
+        self.toast((moved.replace("nên phải lấy lại quãng đường", "nên ứng dụng đã lấy lại quãng đường từ OSRM")
+                    if moved and m.source == "osrm" else f"Đã có quãng đường: {m.source_label}.")
+                   + (" Các kết quả cũ đã được xóa vì quãng đường thay đổi." if had else ""))
 
     def refresh_matrix_table(self):
         m = self.matrix
@@ -750,7 +806,8 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.tbl_mx.resizeColumnsToContents()
         txt = (f"Nguồn: <b>{m.source_label}</b>. {len(m.ids)} địa điểm, "
                f"{len(m.ids) * (len(m.ids) - 1)} cặp đi và đến, quãng đường theo mạng đường"
-               + (f", lấy lúc {str(m.meta.get('created_utc'))[:10]}" if m.meta.get("created_utc") else "")
+               + (f", lấy ngày {'/'.join(reversed(str(m.meta['created_utc'])[:10].split('-')))}"
+                  if m.meta.get("created_utc") else "")
                + ". Thời gian là thời gian chạy theo hồ sơ ô tô, chưa tính ùn tắc. "
                "Dữ liệu bản đồ © OpenStreetMap contributors.")
         self.lbl_matrix.setText(txt)
@@ -769,7 +826,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
     def _tab_optimize(self):
         w = QWidget()
         lay = QVBoxLayout(w)
-        lay.setContentsMargins(0, 0, 6, 0)
+        lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(12)
         lab = QLabel("Phương pháp")
         lab.setObjectName("h3")
@@ -779,32 +836,39 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         c1 = ChoiceCard("First-Fit", "Phương án cơ sở để so sánh, không xét khung giờ.")
         c1.setToolTip("Phân đơn theo kho hợp lệ gần nhất, chọn xe đầu tiên còn đủ tải trọng và thể tích, "
                       "sắp tuyến theo láng giềng gần nhất.")
-        c2 = ChoiceCard("OR-Tools", "Tối ưu đầy đủ ràng buộc: tải, thể tích, khung giờ, chi phí.")
+        c2 = ChoiceCard("ILS", "Tối ưu đầy đủ ràng buộc: tải, thể tích, khung giờ, chi phí.")
         c2.setToolTip("Đa kho, kho phục vụ, tải trọng, thể tích, khung giờ, giờ hết ca, chi phí cố định và theo "
                       "km. Đơn không phục vụ được ghi kèm lý do.")
         self.ck_ff, self.ck_or = c1.check, c2.check
         self.ck_ff.setChecked(True)
         self.ck_or.setChecked(True)
-        if not ortools_available():
+        if not (ils_available() or ortools_available()):
             self.ck_or.setChecked(False)
             self.ck_or.setEnabled(False)
-            c2.desc.setText(c2.desc.text() + " Chưa cài thư viện ortools.")
+            c2.desc.setText(c2.desc.text() + " Chưa cài thư viện pyvrp.")
         mrow.addWidget(c1, 1)
         mrow.addWidget(c2, 1)
         lay.addLayout(mrow)
-        # ứng dụng chỉ lập kế hoạch bằng OR-Tools; First-Fit chỉ còn dùng khi máy chưa cài ortools
-        self.ck_ff.setChecked(not ortools_available())
+        # ứng dụng lập kế hoạch bằng ILS (OR-Tools dự phòng); First-Fit chỉ dùng khi máy chưa cài cả hai
+        self.ck_ff.setChecked(not (ils_available() or ortools_available()))
         for wdg in (lab, c1, c2):
             wdg.hide()
         cols = QHBoxLayout()
-        cols.setSpacing(16)
+        cols.setSpacing(12)
         left = QVBoxLayout()
         left.setSpacing(0)
 
-        box2 = QGroupBox("Tham số OR-Tools")
+        box2 = QGroupBox("Tham số bộ giải")
         f = QFormLayout(box2)
-        f.setHorizontalSpacing(16)
+        f.setHorizontalSpacing(12)
         f.setVerticalSpacing(10)
+        self.cb_solver = QComboBox()
+        self.cb_solver.addItem("ILS (khuyến nghị)", "ils")
+        if ortools_available():
+            self.cb_solver.addItem("OR-Tools (đối chứng)", "or")
+        self.cb_solver.setToolTip("ILS xáo trộn nhẹ kế hoạch rồi sửa lại, lặp rất nhiều lần và giữ kế hoạch tốt nhất. Khi máy chưa cài pyvrp, ứng dụng tự "
+                                  "chuyển sang OR-Tools.")
+        f.addRow("Bộ giải", self.cb_solver)
         self.sp_tl = QSpinBox()
         self.sp_tl.setRange(1, 3600)
         self.sp_tl.setValue(int(self.settings.value("time_limit", 10)))
@@ -816,7 +880,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.ck_tl_auto.setChecked(self.settings.value("time_limit_auto", True, type=bool))
         self.ck_tl_auto.toggled.connect(self._sync_time_limit)
         tlrow = QHBoxLayout()
-        tlrow.setSpacing(12)
+        tlrow.setSpacing(10)
         tlrow.addWidget(self.sp_tl)
         tlrow.addWidget(self.ck_tl_auto)
         tlrow.addStretch(1)
@@ -827,19 +891,22 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.cb_meta = QComboBox()
         self.cb_meta.addItems(list(METAHEURISTICS))
         f.addRow("Cải thiện nghiệm", self.cb_meta)
+        self._or_rows = [w_ for c_ in (self.cb_first, self.cb_meta) for w_ in (c_, f.labelForField(c_))]
+        self.cb_solver.currentIndexChanged.connect(self._sync_solver)
+        self._sync_solver()
         left.addWidget(box2)
         cols.addLayout(left, 1)
 
         box3 = QGroupBox("Thử độ nhạy chi phí")
         f3 = QFormLayout(box3)
-        f3.setHorizontalSpacing(16)
+        f3.setHorizontalSpacing(12)
         f3.setVerticalSpacing(10)
         self.ck_override = QCheckBox("Ghi đè chi phí cho mọi xe")
         self.ck_override.setToolTip("Chỉ áp dụng cho lần chạy này, không sửa dữ liệu gốc. "
                                     "Tên phương án sẽ kèm giá trị F và c.")
         f3.addRow(self.ck_override)
         self.sp_fixed = QSpinBox()
-        self.sp_fixed.setRange(0, 100_000_000)
+        self.sp_fixed.setRange(0, 99_999_999)
         self.sp_fixed.setSingleStep(100_000)
         self.sp_fixed.setValue(800_000)
         self.sp_fixed.setSuffix(" VND/xe/ca")
@@ -886,6 +953,19 @@ class MainWindow(ResultsMapMixin, QMainWindow):
     def _log(self, s: str):
         self.txt_log.appendPlainText(s)
 
+    def road_factor(self) -> float:
+        return float(self.cb_road.currentData() or 1.0)
+
+    def _road_changed(self, *_):
+        """Đổi tình trạng đường thì kế hoạch cũ không còn khớp: nhắc lập lại, chưa xóa kế hoạch đang xem."""
+        if self.solutions and self.road_factor() != self._plan_factor:
+            self.toast("Đã đổi tình trạng đường. Bấm Lập lại để tính kế hoạch mới.", "info")
+
+    def _sync_solver(self, *_):
+        """Hai lựa chọn tìm kiếm chỉ có ở OR-Tools nên ẩn đi khi dùng ILS."""
+        for w_ in self._or_rows:
+            w_.setVisible(self.cb_solver.currentData() == "or")
+
     def _sync_time_limit(self, *_):
         """Chế độ tự chọn: đặt giới hạn thời gian giải theo số đơn của bộ dữ liệu đang mở."""
         auto = self.ck_tl_auto.isChecked()
@@ -921,7 +1001,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
             QMessageBox.warning(self, APP_NAME, str(exc))
             self.tabs.setCurrentIndex(3)
             return
-        methods = ["or"] if ortools_available() else ["ff"]
+        methods = [self.cb_solver.currentData()] if ils_available() or ortools_available() else ["ff"]
         ds = self.ds
         if self.ck_override.isChecked():
             F, c = float(self.sp_fixed.value()), float(self.sp_ckm.value())
@@ -931,7 +1011,9 @@ class MainWindow(ResultsMapMixin, QMainWindow):
             self.settings.setValue("time_limit", self.sp_tl.value())
         params = dict(time_limit_s=self.sp_tl.value(), first_solution=FIRST_SOLUTIONS[self.cb_first.currentText()],
                       metaheuristic=METAHEURISTICS[self.cb_meta.currentText()])
-        mx = self.matrix
+        factor = self.road_factor()
+        mx = self.matrix if factor == 1.0 else self.matrix.scaled(factor)
+        self._next_factor = factor
         tag = ""
         if self.ck_override.isChecked():
             tag = f" [F={vnum(self.sp_fixed.value(), 0)}, c={vnum(self.sp_ckm.value(), 0)}]"
@@ -944,25 +1026,34 @@ class MainWindow(ResultsMapMixin, QMainWindow):
                 s.method += tag
                 out.append(s)
                 log(f"First-Fit: {len(s.routes)} xe, {len(s.unassigned)} đơn chưa phục vụ")
-            if "or" in methods:
-                s = solve_ortools(ds, mx, log=log, **params)
+            if "ils" in methods or "or" in methods:
+                if "or" in methods:
+                    s = solve_ortools(ds, mx, log=log, **params)
+                else:
+                    s = solve_plan(ds, mx, params["time_limit_s"], log=log)
+                name = s.method
                 s.method += tag
                 out.append(s)
-                log(f"OR-Tools: {len(s.routes)} xe, {len(s.unassigned)} đơn chưa phục vụ")
+                log(f"{name}: {len(s.routes)} xe, {len(s.unassigned)} đơn chưa phục vụ")
             return out
 
         self.txt_log.clear()
         self._log(f"Bộ dữ liệu: {ds.name}; ma trận: {mx.source_label}")
+        if factor != 1.0:
+            self._log(f"Thời gian chạy xe: nhân {vnum(factor, 1)} so với OSRM")
         self._start("Đang lập kế hoạch...")
         wk = Worker(job, with_log=True)
         wk.signals.log.connect(self._log)
         wk.signals.done.connect(self._solve_done)
         wk.signals.failed.connect(lambda e: self._failed("Lỗi khi lập kế hoạch", e))
-        self.pool.start(wk)
+        self._run_job(wk)
 
     def _solve_done(self, sols: List[Solution]):
         self._stop()
         self.geos = {}
+        if self._next_factor != self._plan_factor:
+            self.solutions.clear()      # kế hoạch theo thời gian khác nhau không so chi phí với nhau được
+            self._plan_factor = self._next_factor
         for s in sols:
             self.solutions[s.method] = s
             bad = [c for c in verify(self.ds, s) if not c.ok]
@@ -987,7 +1078,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         b = Button("Lập kế hoạch", "primary", "play")
         b.clicked.connect(self.run_solve)
         self.stats_stack.addWidget(EmptyState("stats", "Chưa có phương án để so sánh",
-                                              "Lập kế hoạch với First-Fit và OR-Tools để so sánh số xe, quãng đường, "
+                                              "Lập kế hoạch với First-Fit và ILS để so sánh số xe, quãng đường, "
                                               "chi phí và mức sử dụng tải trọng.", b))
         w = QWidget()
         lay = QVBoxLayout(w)
@@ -1036,7 +1127,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         return page
 
     def _bench_view(self):
-        """Chạy First-Fit và OR-Tools trên dữ liệu gốc và S01–S05, cùng ma trận cho mỗi bộ, kiểm tra lại từng kết quả."""
+        """Chạy First-Fit và ILS trên dữ liệu gốc và S01–S05, cùng ma trận cho mỗi bộ, kiểm tra lại từng kết quả."""
         w = QWidget()
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 0, 0, 0)
@@ -1050,7 +1141,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         row.addWidget(self.seg_road)
         self.btn_bench = Button("Chạy thực nghiệm", "primary", "play")
         self.btn_bench.setToolTip("Chạy cả hai phương pháp trên dữ liệu gốc và 5 kịch bản S01–S05. Thời gian tính "
-                                  "OR-Tools cho mỗi bộ lấy theo trang Thuật toán.")
+                                  "ILS cho mỗi bộ lấy theo trang Thuật toán.")
         self.btn_bench.clicked.connect(self.run_bench)
         row.addWidget(self.btn_bench)
         self.bench_progress = ProgressLine()
@@ -1083,7 +1174,8 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.btn_bench.setEnabled(False)
         self.seg_road.setEnabled(False)
         self.bench_progress.setRange(0, 0)
-        self.lbl_bench.setText(f"Đang chạy {len(sets)} bộ dữ liệu, mỗi bộ OR-Tools tính tối đa {tl} giây...")
+        self.lbl_bench.setText(f"Đang chạy {len(sets)} bộ dữ liệu, thời gian tính mỗi bộ "
+                               + ("tự chọn theo số đơn..." if tl is None else f"tối đa {tl} giây..."))
         repolish(self.lbl_bench, "note")
         from ..benchmark import run_benchmark
         road = "osrm" if self.seg_road.index() == 1 else "saved"
@@ -1093,7 +1185,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         wk.signals.done.connect(self._bench_done)
         wk.signals.failed.connect(lambda e: (self._bench_end(), self._failed(
             "Chưa chạy xong thực nghiệm", e.replace("RuntimeError: ", ""))))
-        self.pool.start(wk)
+        self._run_job(wk)
 
     def _bench_end(self):
         self.busy = False
@@ -1108,7 +1200,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self._bench_end()
         self.bench_df = df
         show = pretty(df).copy()
-        for col, nd in (("Quãng đường (km)", 1), ("Tỷ lệ phục vụ (%)", 1), ("Đúng hạn (%)", 1),
+        for col, nd in (("Quãng đường (km)", 1), ("Tỉ lệ phục vụ (%)", 1), ("Đúng hạn (%)", 1),
                         ("Sử dụng tải (%)", 1), ("Sử dụng thể tích (%)", 1), ("Thời gian giải (s)", 1)):
             show[col] = [vnum(x, nd) for x in show[col]]
         show["Tổng chi phí (VND)"] = [vnum(x, 0) for x in show["Tổng chi phí (VND)"]]
@@ -1121,8 +1213,8 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.m_bench.set_df(show.drop(columns=drop))
         fit_columns(self.tbl_bench, 220)
         ok = int((df["kiem_tra"] == "Đạt").sum())
-        orr = df[df["phuong_phap"] == "OR-Tools"]
-        ff = df[df["phuong_phap"] != "OR-Tools"].set_index("bo_du_lieu")
+        orr = df[~df["phuong_phap"].str.startswith("First-Fit")]
+        ff = df[df["phuong_phap"].str.startswith("First-Fit")].set_index("bo_du_lieu")
         saving = [(1 - r.tong_km / ff.loc[r.bo_du_lieu, "tong_km"]) * 100 for r in orr.itertuples()
                   if r.bo_du_lieu in ff.index and ff.loc[r.bo_du_lieu, "tong_km"]]
         msg = f"Xong {df['bo_du_lieu'].nunique()} bộ dữ liệu: {ok}/{len(df)} kết quả đạt mọi điều kiện."
@@ -1132,7 +1224,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
                     f"{vnum(hs['he_so_duong_vong'].max(), 2)}, tốc độ trung bình {vnum(hs['toc_do_tb_kmh'].min(), 0)}–"
                     f"{vnum(hs['toc_do_tb_kmh'].max(), 0)} km/h (báo cáo giả định 1,35 và 25 km/h).")
         if saving:
-            msg += (f" OR-Tools đi ít hơn First-Fit từ {vnum(min(saving), 0)}% đến {vnum(max(saving), 0)}% quãng "
+            msg += (f" ILS đi ít hơn First-Fit từ {vnum(min(saving), 0)}% đến {vnum(max(saving), 0)}% quãng "
                     "đường.")
         self.lbl_bench.setText(msg)
         repolish(self.lbl_bench, "ok")
@@ -1262,6 +1354,8 @@ class MainWindow(ResultsMapMixin, QMainWindow):
             self.load_folder(Path(data[0]), self.cb_ds.itemText(idx), data[1])
 
     def open_folder(self):
+        if self._is_busy():         # đổi dữ liệu giữa chừng thì kết quả đang tính sẽ gắn nhầm vào bộ mới
+            return
         start = self.settings.value("last_folder", str(app_root() / "data"))
         folder = QFileDialog.getExistingDirectory(self, "Chọn thư mục chứa depots.csv, vehicles.csv, orders.csv", start)
         if not folder:
@@ -1275,6 +1369,8 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.load_folder(Path(folder), Path(folder).name, "")
 
     def import_excel(self):
+        if self._is_busy():
+            return
         p, _ = QFileDialog.getOpenFileName(self, "Chọn tệp Excel có sheet depots, vehicles, orders", str(app_root()),
                                            "Excel (*.xlsx *.xlsm)")
         if not p:
@@ -1295,6 +1391,8 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.load_folder(Path(out), Path(p).stem, "")
 
     def new_dataset(self):
+        if self._is_busy():
+            return
         folder = QFileDialog.getExistingDirectory(self, "Chọn thư mục (trống) để tạo bộ dữ liệu mới", str(Path.home()))
         if not folder:
             return
@@ -1310,14 +1408,34 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.open_in_explorer()
 
     def reload(self):
-        if self.ds is not None:
-            self.load_folder(Path(self.ds.folder), self.ds.name, self.ds_desc)
+        if self._last_load is not None and not self._is_busy():
+            self.load_folder(*self._last_load)
+
+    def _data_folder(self) -> Optional[Path]:
+        """Thư mục của bộ dữ liệu vừa mở, kể cả khi bộ đó không đọc được."""
+        return self._last_load[0] if self._last_load is not None else None
+
+    def _show_unreadable(self, why: str):
+        """Bộ vừa mở không đọc được: bỏ kết quả của bộ trước, hiện tệp và lỗi của chính bộ này để sửa rồi Tải lại."""
+        folder, name, desc = self._last_load
+        self.ds, self.ds_desc, self.matrix, self.load_error = None, desc, None, why
+        self._sync_dataset_combo(folder, name, desc)
+        self.solutions, self.geos = {}, {}
+        self.exported_to = self.planned_at = self._moved_note = ""
+        self.matrix_error = "Chưa lấy quãng đường vì bộ dữ liệu này chưa đọc được."
+        self.refresh_data_tables()
+        self.run_validation(silent=True)
+        self.refresh_matrix_table()
+        self.refresh_results()
+        self.refresh_stats()
+        self.refresh_map()
 
     def load_folder(self, folder: Path, name: str, desc: str):
+        self._last_load = (Path(folder), name, desc)
         try:
             ds = load_dataset(folder, name)
         except DataLoadError as exc:
-            self.ds = None
+            self._show_unreadable(str(exc))
             if getattr(exc, "fixable", False):
                 box = QMessageBox(QMessageBox.Warning, APP_NAME, f"Không đọc được dữ liệu:\n{exc}", parent=self)
                 bfix = box.addButton("Chuyển về định dạng chuẩn", QMessageBox.AcceptRole)
@@ -1335,12 +1453,12 @@ class MainWindow(ResultsMapMixin, QMainWindow):
             QMessageBox.critical(self, APP_NAME, f"Không đọc được dữ liệu:\n{exc}\n\nHãy sửa tệp rồi bấm 'Tải lại'.")
             return
         except Exception as exc:  # noqa: BLE001  - dữ liệu bất thường: báo lỗi thay vì làm sập ứng dụng
-            self.ds = None
+            self._show_unreadable(f"{type(exc).__name__}: {exc}")
             QMessageBox.critical(self, APP_NAME, f"Không đọc được dữ liệu trong thư mục {folder}:\n"
                                  f"{type(exc).__name__}: {exc}\n\nKiểm tra lại ba tệp depots.csv, vehicles.csv, "
                                  "orders.csv (mở bằng Excel, lưu kiểu CSV UTF-8) rồi bấm 'Tải lại'.")
             return
-        self.ds, self.ds_desc = ds, desc
+        self.ds, self.ds_desc, self.load_error = ds, desc, ""
         self._sync_dataset_combo(Path(folder), name, desc)
         self.solutions = {}
         self.exported_to = ""
@@ -1355,6 +1473,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         # Không dùng đường chim bay.
         self.matrix_error = ""
         m = mxmod.saved_road_matrix(ds)
+        self._moved_note = "" if m is not None else mxmod.moved_note(ds)
         if m is not None:
             self.ed_mfile.setText(str(mxmod.find_saved_matrix(ds)))
         elif not valmod.counts(self.issues or [])["ERROR"]:
@@ -1371,9 +1490,9 @@ class MainWindow(ResultsMapMixin, QMainWindow):
                                      f"{len(ds.depots)} kho", 8000)
 
     def open_in_explorer(self):
-        if self.ds is None:
+        if self._data_folder() is None:
             return
-        p = str(Path(self.ds.folder))
+        p = str(self._data_folder())
         try:
             if sys.platform.startswith("win"):
                 os.startfile(p)  # noqa: S606
@@ -1397,7 +1516,8 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         try:
             # Đường thực của OSRM được phép lưu kèm (ghi nguồn OSM); kết quả Google không lưu ra tệp theo điều khoản.
             html = build_map(self.ds, sol, False, geos=self.geos.get((sol.method, "osm")))
-            files = export_all(self.ds, list(self.solutions.values()), folder, html, self.issues, self.matrix)
+            files = export_all(self.ds, list(self.solutions.values()), folder, html, self.issues, self.matrix,
+                               time_factor=self._plan_factor)
             ph = Path(folder) / "phieu_giao_hang.html"
             ph.write_text(build_sheets_html(self.ds, sol), encoding="utf-8")
             files["Phiếu giao hàng (mở bằng trình duyệt để in)"] = str(ph)
@@ -1417,7 +1537,8 @@ class MainWindow(ResultsMapMixin, QMainWindow):
     # =========================================================================================== tiện ích
     def _need_ds(self) -> bool:
         if self.ds is None:
-            QMessageBox.information(self, APP_NAME, "Chưa nạp bộ dữ liệu.")
+            QMessageBox.information(self, APP_NAME, f"Bộ dữ liệu này chưa đọc được: {self.load_error}\n\nSửa tệp, lưu lại "
+                                    "rồi bấm Tải lại (F5)." if self.load_error else "Chưa nạp bộ dữ liệu.")
             return False
         return True
 
@@ -1440,6 +1561,12 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.cb_ds.setEnabled(False)
         self.statusBar().showMessage(msg)
         QApplication.setOverrideCursor(Qt.BusyCursor)
+
+    def _run_job(self, wk: Worker):
+        """Chạy tác vụ ở luồng nền và giữ tham chiếu tới nó: nếu không, Python có thể dọn mất hàm nhận kết quả trước khi
+        tín hiệu tới nơi, và ứng dụng kẹt ở trạng thái đang xử lý."""
+        self._job = wk
+        self.pool.start(wk)
 
     def _stop(self):
         self.busy = False
@@ -1574,5 +1701,5 @@ class MainWindow(ResultsMapMixin, QMainWindow):
                                           "Phân xe và tối ưu tuyến giao hàng đa kho có xét tải trọng, thể tích, kho phục vụ, "
                                           "khung giờ và chi phí.<br><br>Dùng mã nguồn của nhóm: validate_data.py (TV1), "
                                           "travel_lookup.py và build_travel_matrix.py (TV4), kiem_tra_ket_qua.py (TV5).<br>"
-                                          "Bộ giải: Google OR-Tools. Bản đồ: Folium, © OpenStreetMap contributors.<br>"
+                                          "Bộ giải: ILS (PyVRP), dự phòng Google OR-Tools. Bản đồ: Folium, © OpenStreetMap contributors.<br>"
                                           "Phông chữ: Be Vietnam Pro (SIL Open Font License).")

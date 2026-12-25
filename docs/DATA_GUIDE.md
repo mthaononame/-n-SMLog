@@ -5,15 +5,15 @@ Tài liệu do TV1 (phụ trách dữ liệu) bảo trì. Giải thích chi ti�
 ## 1. Cấu trúc thư mục
 
 ```
-depots.csv, vehicles.csv, orders.csv, giai_thich_cot.csv   # dữ liệu gốc (KHÔNG ghi đè)
-validate_data.py                                            # chương trình kiểm tra dữ liệu
-generate_scenarios.py                                       # sinh lại S01–S05 (seed cố định)
-validation_report.csv                                       # báo cáo do validate_data.py xuất ra
+data/du_lieu_goc/                       # dữ liệu gốc (KHÔNG ghi đè): depots, vehicles, orders, giai_thich_cot
 data/scenarios/
-    scenario_description.csv                                # mô tả mục đích / kết quả mong đợi
-    S01/ S02/ S03/ S04/ S05/                                # mỗi thư mục có depots, vehicles, orders
-tests/test_validate_data.py                                 # kiểm thử cho validator
+    scenario_description.csv            # mô tả mục đích / kết quả mong đợi
+    S01/ S02/ S03/ S04/ S05/            # mỗi thư mục có depots, vehicles, orders
+smartlog/vendor/validate_data.py        # chương trình kiểm tra dữ liệu
 ```
+
+Mỗi thư mục dữ liệu còn có `travel_matrix.csv` và `locations.csv` (quãng đường thực lấy từ OSRM). Chương trình sinh kịch bản
+`generate_scenarios.py` nằm ở thư mục làm việc riêng của TV1, không thuộc kho mã này.
 
 ## 2. Quy ước chung (áp dụng cho mọi file CSV)
 
@@ -68,11 +68,11 @@ tests/test_validate_data.py                                 # kiểm thử cho v
 |---|---|---|---|---|---|
 | S01 | Bình thường | 25 | 4 | D01–D10 giữ nguyên bản gốc; 2 cặp đơn cùng địa điểm (D03/D24, D02/D25); 3 đơn nhẹ nhưng cồng kềnh (D14, D20, D23) | Giao đủ 25 đơn, không trễ |
 | S02 | Nhu cầu cao | 28 | 6 | Tổng 13.200 kg, vượt năng lực 5 xe | Giao đủ, cần dùng đủ 6 xe |
-| S03 | Hạn giao gấp | 25 | 4 | Khung giờ hẹp, dồn 08:30–11:30 | Cần nhiều xe chạy song song, chi phí cao hơn S01 |
+| S03 | Hạn giao gấp | 25 | 4 | Khung giờ hẹp, dồn 08:30–11:35 | Cần đủ 4 xe như S01, chi phí cao hơn S01 |
 | S04 | Giới hạn kho | 24 | 4 | 8 đơn chỉ K01, 8 đơn chỉ K02, 8 đơn cả hai | Không đơn nào gán sai kho |
 | S05 | Thiếu năng lực | 26 | 4 | Tổng 12.879 kg > 10.000 kg; D26 nặng 2.900 kg > tải mọi xe; nhiều đơn cồng kềnh | **Không thể giao hết**, phải cảnh báo danh sách đơn chưa phục vụ (chắc chắn có D26) |
 
-Số liệu chi tiết (tổng khối lượng, thể tích, kết quả mong đợi) có trong `data/scenarios/scenario_description.csv`. Các kịch bản được sinh bằng `python generate_scenarios.py` (seed cố định, chạy lại cho cùng kết quả). Nếu cần chỉnh số liệu, sửa trong script rồi sinh lại, đừng sửa tay từng file.
+Số liệu chi tiết (tổng khối lượng, thể tích, kết quả mong đợi) có trong `data/scenarios/scenario_description.csv`. Các kịch bản được sinh bằng `generate_scenarios.py` của TV1 (seed cố định, chạy lại cho cùng kết quả). Nếu cần chỉnh số liệu, sửa trong script rồi sinh lại, đừng sửa tay từng file.
 
 **Dùng kịch bản trong code** (ví dụ):
 
@@ -88,10 +88,9 @@ orders["kho_phuc_vu"] = orders["kho_phuc_vu"].str.split(";")
 ## 5. Chương trình kiểm tra `validate_data.py`
 
 ```
-python validate_data.py                       # tự tìm thư mục gốc, data/, data/scenarios/*
-python validate_data.py data/scenarios/S03    # một thư mục cụ thể
-python validate_data.py --strict              # WARNING cũng làm mã thoát = 1
-python validate_data.py --quiet               # chỉ in ERROR và tổng kết
+python smartlog/vendor/validate_data.py data/scenarios/S03            # một thư mục cụ thể
+python smartlog/vendor/validate_data.py data/du_lieu_goc --strict     # WARNING cũng làm mã thoát = 1
+python smartlog/vendor/validate_data.py data/scenarios/S05 --quiet    # chỉ in ERROR và tổng kết
 ```
 
 Mã thoát: `0` không có ERROR, `1` có ERROR, `2` không tìm thấy dữ liệu. Chương trình **không sửa, không xoá, không bỏ qua** dòng lỗi; mỗi lỗi ghi rõ file, dòng (dòng 1 là tiêu đề), cột và nguyên nhân, đồng thời được xuất ra `validation_report.csv` (các cột: `kich_ban, muc_do, file, dong, cot, ma_loi, noi_dung`).
@@ -106,10 +105,10 @@ Mã thoát: `0` không có ERROR, `1` có ERROR, `2` không tìm thấy dữ li�
 
 - S05 là ví dụ điển hình: **0 ERROR**, có WARNING `W_FEAS_*`. Đây là dữ liệu đúng, chỉ là năng lực vận chuyển không đủ.
 - Các cảnh báo `W_FEAS_FLEET_*` giả định mỗi xe chạy **một chuyến**. Nếu thuật toán cho phép xe chạy nhiều chuyến trong ca thì cảnh báo này chỉ mang tính tham khảo.
-- `W_FEAS_TIME` dùng ước lượng thô theo đường chim bay để tránh phụ thuộc ma trận; phép ước lượng phải lạc quan hơn quãng đường thực. Chương trình gốc dùng × 1,3 ở 30 km/h; khi chạy trong ứng dụng dùng × 1,0 ở 80 km/h vì thời gian OSRM có cặp điểm nhanh gần gấp đôi mức cũ (đặt trong `smartlog/validation.py`).
+- `W_FEAS_TIME` dùng ước lượng thô theo đường chim bay để tránh phụ thuộc ma trận; phép ước lượng phải lạc quan hơn quãng đường thực. Chương trình gốc dùng × 1,3 ở 30 km/h; khi chạy trong ứng dụng dùng × 1,0 ở 80 km/h vì thời gian OSRM có cặp điểm nhanh gấp 2–2,5 lần mức cũ (đặt trong `smartlog/validation.py`).
 - Validator cũng đối chiếu danh sách cột với `giai_thich_cot.csv` (nếu tìm thấy) để phát hiện tài liệu lệch với dữ liệu.
 
-Kiểm thử validator: `python -m unittest tests.test_validate_data -v`.
+Kiểm thử: nhóm Dữ liệu sai trong `tests/test_debug_cases.py`, chạy cùng bộ kiểm thử chung (`run_tests.bat`).
 
 ## 6. Cách thêm dữ liệu
 
@@ -120,8 +119,8 @@ Kiểm thử validator: `python -m unittest tests.test_validate_data -v`.
 **Thêm kho:** thêm dòng vào `depots.csv` (mã mới `K03`…). Sau đó mới thêm xe thuộc kho đó, và cập nhật `kho_phuc_vu` của các đơn nếu muốn kho mới phục vụ.
 
 **Sau mỗi thay đổi:**
-1. Chạy `python validate_data.py` và sửa hết ERROR.
-2. Nếu thêm hoặc đổi vị trí (kho hay điểm giao), **báo TV4** để cập nhật ma trận đường đi.
+1. Mở bộ dữ liệu trong ứng dụng (hoặc chạy `validate_data.py`) và sửa hết ERROR.
+2. Nếu thêm hoặc đổi vị trí (kho hay điểm giao), bấm **Tải lại** khi có Internet: ứng dụng tự lấy lại quãng đường từ OSRM.
 3. Nếu thêm hoặc đổi tên cột, cập nhật `giai_thich_cot.csv` và báo cả nhóm trước, tránh làm hỏng code của TV2/TV3.
 
 ## 7. Phối hợp
@@ -130,7 +129,7 @@ Kiểm thử validator: `python -m unittest tests.test_validate_data -v`.
 |---|---|
 | TV2 | Dữ liệu và kịch bản để chạy thuật toán; hỗ trợ lỗi đầu vào |
 | TV3 | Đọc và hiển thị dữ liệu trên giao diện; S05 dùng để thử hiển thị cảnh báo |
-| TV4 | Xác minh toạ độ D11–D28 và 2 kho; báo khi đổi vị trí để cập nhật ma trận đường đi (`travel_matrix.csv` đã bị xoá khỏi repo, cần tạo lại cho từng kịch bản) |
+| TV4 | Xác minh toạ độ D11–D28 và 2 kho; khi đổi vị trí thì lấy lại ma trận đường đi (`travel_matrix.csv` trong từng thư mục dữ liệu) |
 | TV5 | Bộ kịch bản, cột `ket_qua_mong_doi` trong `scenario_description.csv`, và `validation_report.csv` để kiểm thử hệ thống |
 
 ## 8. Checklist bàn giao

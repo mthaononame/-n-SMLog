@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Lấy lại quãng đường thực OSRM cho bộ gốc và S01-S05 rồi chạy lại thực nghiệm so sánh (Bảng 6.8).
+"""Lấy lại quãng đường thực OSRM cho bộ gốc và S01-S05 rồi chạy lại thực nghiệm so sánh (Bảng 7.8).
 
 - Lấy ma trận OSRM (cần Internet), ghi đè travel_matrix.csv trong thư mục từng bộ dữ liệu.
   Thêm --giu-ban-luu để dùng bản đã lưu, không tải lại.
-- Chạy First-Fit và OR-Tools (30 giây mỗi bộ, như Mục VI.6.2), kiểm tra lại từng kết quả,
-  chạy công cụ kiem_tra_ket_qua.py của TV5 trên kết quả OR-Tools.
+- Chạy First-Fit và ILS (30 giây mỗi bộ, như Mục VII.6.2), kiểm tra lại từng kết quả,
+  chạy công cụ kiem_tra_ket_qua.py của TV5 trên kết quả ILS.
 - Ghi hệ số đường vòng (quãng đường thực / đường chim bay) và tốc độ trung bình của ma trận để tham khảo.
 
 Chạy:  python tools/chay_duong_thuc.py        (khoảng 4 phút, cần Internet)
@@ -24,7 +24,7 @@ from smartlog.benchmark import osrm_matrix_for, road_stats  # noqa: E402
 from smartlog.evaluate import kpis, verify  # noqa: E402
 from smartlog.export import run_tv5_checker  # noqa: E402
 from smartlog.models import load_dataset  # noqa: E402
-from smartlog.solver import solve_ortools  # noqa: E402
+from smartlog.ils import solve_plan  # noqa: E402
 
 DATA = ROOT / "data"
 SETS = [("Gốc", DATA / "du_lieu_goc")] + [(s, DATA / "scenarios" / s) for s in ("S01", "S02", "S03", "S04", "S05")]
@@ -37,7 +37,7 @@ COLS = ["bo_du_lieu", "nguon_ma_tran", "phuong_phap", "so_xe", "tong_km", "tong_
 def run_one(name, ds, mx, source, out_dir: Path):
     rows = []
     rs = road_stats(ds, mx)
-    for sol in (solve_first_fit(ds, mx), solve_ortools(ds, mx, TIME_LIMIT)):
+    for sol in (solve_first_fit(ds, mx), solve_plan(ds, mx, TIME_LIMIT)):
         k = kpis(ds, sol)
         bad = [c for c in verify(ds, sol) if not c.ok]
         tv5 = ""

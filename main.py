@@ -130,7 +130,12 @@ def main():
     from smartlog.ui.main_window import MainWindow
     w = MainWindow()
     w.show()
-    sys.exit(app.exec_())
+    code = app.exec_()
+    if w.busy:              # đóng cửa sổ khi đang tính dở: thoát ngay, không để tiến trình chạy ngầm tới khi tính xong
+        w.settings.sync()
+        logging.shutdown()
+        os._exit(code)
+    sys.exit(code)
 
 
 def _install_error_handler(app):

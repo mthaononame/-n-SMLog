@@ -4,7 +4,7 @@ Q02,Quy mô,"5 đơn, 1 kho, 2 xe","Cửa hàng nhỏ, một kho.","Giao đủ 5
 Q03,Quy mô,"50 đơn, 2 kho, 8 xe",Quy mô một chi nhánh giao hàng trong ngày.,"Giao từ 95% số đơn trở lên, kết quả hợp lệ.",25.0,
 Q04,Quy mô,"100 đơn, 3 kho, 15 xe",Quy mô trung bình của một doanh nghiệp giao hàng nội thành.,"Giao từ 95% số đơn trở lên, kết quả hợp lệ, thời gian tính chấp nhận được.",25.0,
 Q05,Quy mô,"200 đơn, 4 kho, 26 xe","Quy mô lớn, kiểm tra khả năng mở rộng.","Giao từ 95% số đơn trở lên, kết quả hợp lệ.",25.0,
-Q06,Quy mô,"300 đơn, 4 kho, 36 xe",Thử giới hạn: số đơn gấp 10 lần bộ thực nghiệm lớn nhất.,Có phương án hợp lệ; ghi nhận thời gian tính và tỷ lệ phục vụ.,25.0,
+Q06,Quy mô,"300 đơn, 4 kho, 36 xe",Thử giới hạn: số đơn gấp 10 lần bộ thực nghiệm lớn nhất.,Có phương án hợp lệ; ghi nhận thời gian tính và tỉ lệ phục vụ.,25.0,
 B01,Nghiệp vụ biên,Đơn nặng đúng bằng tải trọng xe,Biên của ràng buộc tải trọng: 2.500 kg trên xe 2.500 kg phải được nhận.,Đơn D001 (2.500 kg) được giao bằng một xe riêng; giao đủ 6 đơn.,25.0,
 B02,Nghiệp vụ biên,"Đơn vượt tải trọng 0,1 kg","Biên của ràng buộc tải trọng: chỉ vượt 0,1 kg cũng không được xếp.",D001 nằm trong danh sách chưa giao với lý do vượt tải; 5 đơn còn lại được giao.,25.0,
 B03,Nghiệp vụ biên,6 đơn cùng một tòa nhà,Nhiều đơn cùng tọa độ (khoảng cách 0 km giữa các điểm).,Giao đủ 10 đơn; các đơn cùng tòa nhà được gom chung một xe.,25.0,

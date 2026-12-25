@@ -109,8 +109,10 @@ def _safe(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def export_all(ds: Dataset, sols: List[Solution], folder, map_html: Optional[str] = None,
-               validation_issues=None, matrix=None) -> Dict[str, Path]:
-    """Ghi toàn bộ kết quả ra một thư mục. Trả về danh sách tệp đã ghi."""
+               validation_issues=None, matrix=None, time_factor: float = 1.0) -> Dict[str, Path]:
+    """Ghi toàn bộ kết quả ra một thư mục. Trả về danh sách tệp đã ghi.
+
+    `time_factor`: hệ số thời gian chạy xe mà kế hoạch đã dùng (1 = như OSRM), ghi vào trang Thong_tin."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     files: Dict[str, Path] = {}
@@ -126,13 +128,17 @@ def export_all(ds: Dataset, sols: List[Solution], folder, map_html: Optional[str
     _safe(kpi_df(ds, sols)).to_csv(p, index=False, encoding="utf-8-sig")
     files["KPI"] = p
 
+    run_time = "Theo OSRM, lúc đường thông thoáng"
+    if time_factor != 1.0:
+        run_time = "Theo OSRM nhân " + vn(time_factor, "{:,.1f}") + " để chừa cho đường chậm"
     xlsx = folder / "ket_qua_smart_logistics.xlsx"
     with pd.ExcelWriter(xlsx, engine="openpyxl") as xw:
         info = pd.DataFrame([
             ["Bộ dữ liệu", ds.name], ["Thư mục", str(ds.folder)],
             ["Nguồn ma trận", matrix.source_label if matrix is not None else ""],
             ["Thời điểm xuất", datetime.now().strftime("%d/%m/%Y %H:%M")],
-            ["Ghi chú", "Chi phí là giả định thử nghiệm; quãng đường, thời gian theo mạng đường OSRM (© OpenStreetMap contributors), thời gian chưa tính ùn tắc."],
+            ["Thời gian chạy xe", run_time],
+            ["Ghi chú", "Chi phí là giả định thử nghiệm; quãng đường theo mạng đường OSRM (© OpenStreetMap contributors)."],
         ], columns=["Mục", "Giá trị"])
         _safe(info).to_excel(xw, sheet_name="Thong_tin", index=False)
         _safe(kpi_df(ds, sols)).to_excel(xw, sheet_name="KPI", index=False)

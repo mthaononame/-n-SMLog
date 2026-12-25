@@ -8,5 +8,9 @@ if errorlevel 1 (
     exit /b 1
 )
 set /p VPY=<tools\venv_python.txt
-"%VPY%" -m unittest discover -s tests -p "test_*.py" -v
+rem Lan dau: cai them pytest (can Internet)
+"%VPY%" -c "import pytest" 2>nul || "%VPY%" -m pip install "pytest>=8"
+set "QT_QPA_PLATFORM=offscreen"
+echo Chay toan bo bai kiem thu (khoang 3 phut)...
+"%VPY%" -m pytest -vv
 pause

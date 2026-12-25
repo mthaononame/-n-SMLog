@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Chạy lại mười trường hợp kiểm thử TC01-TC10 của TV5 trên bộ giải tích hợp (OR-Tools).
+"""Chạy lại mười trường hợp kiểm thử TC01-TC10 của TV5 trên bộ giải tích hợp (ILS).
 
 Mỗi trường hợp có thư mục riêng trong data/kiem_thu/tc/ (dữ liệu, báo cáo kiểm tra dữ liệu, tệp kết quả,
 đầu ra công cụ kiem_tra_ket_qua.py của TV5), nên kết quả của trường hợp này không ghi đè trường hợp khác
-(khắc phục lỗi TC07 bị TC08 ghi đè ở lần chạy ban đầu, báo cáo Bảng 7.4).
+(khắc phục lỗi TC07 bị TC08 ghi đè ở lần chạy ban đầu, báo cáo Bảng 8.4).
 
 Chạy:  python tools/chay_lai_tc.py        (khoảng 1 phút)
 Kết quả tổng hợp: data/kiem_thu/tc/ket_qua_tc.csv
@@ -23,7 +23,8 @@ from smartlog import matrix, validation  # noqa: E402
 from smartlog.evaluate import verify  # noqa: E402
 from smartlog.export import run_tv5_checker  # noqa: E402
 from smartlog.models import fmt_hhmm, load_dataset  # noqa: E402
-from smartlog.solver import recommended_time_limit, solve_ortools  # noqa: E402
+from smartlog.ils import solve_plan  # noqa: E402
+from smartlog.solver import recommended_time_limit  # noqa: E402
 
 BASE = ROOT / "data" / "du_lieu_goc"
 OUT = ROOT / "data" / "kiem_thu" / "tc"
@@ -97,7 +98,7 @@ def base_road():
 def solve_and_check(ds, folder: Path):
     bds, bmx = base_road()
     mx = matrix.remap_by_location(ds, bds, bmx)
-    sol = solve_ortools(ds, mx, recommended_time_limit(len(ds.orders)))
+    sol = solve_plan(ds, mx, recommended_time_limit(len(ds.orders)))
     res = folder / "ket_qua"
     res.mkdir(parents=True, exist_ok=True)
     checks = verify(ds, sol)

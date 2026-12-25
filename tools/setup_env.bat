@@ -12,7 +12,7 @@ if exist "%USERPROFILE%\miniconda3\python.exe" set "PYEXE=%USERPROFILE%\minicond
 if not defined PYEXE if exist "%USERPROFILE%\anaconda3\python.exe" set "PYEXE=%USERPROFILE%\anaconda3\python.exe"
 if not defined PYEXE for /f "delims=" %%p in ('where python 2^>nul ^| findstr /v /i "WindowsApps"') do if not defined PYEXE set "PYEXE=%%p"
 if not defined PYEXE (
-    echo Khong tim thay Python. Hay cai Python 3.10 - 3.13 tu https://www.python.org va tick "Add python.exe to PATH".
+    echo Khong tim thay Python. Hay cai Python 3.10 - 3.14 tu https://www.python.org va tick "Add python.exe to PATH".
     exit /b 1
 )
 echo Dung Python: %PYEXE%

@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Kiểm tra độc lập kết quả (lớp kiểm thử thứ 3) và tính bộ KPI (báo cáo Mục VI.4)."""
+"""Kiểm tra độc lập kết quả (lớp kiểm thử thứ 3) và tính bộ KPI (báo cáo Mục VII.4)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import List
 
-from .models import Dataset, fmt_hhmm
+from .models import Dataset, fmt_hhmm, fmt_num
 from .solution import STOP_LABEL, Solution
 
 EPS = 1e-6
@@ -53,8 +53,8 @@ def verify(ds: Dataset, sol: Solution) -> List[Check]:
                          f"{v.id}: tuyến {s0.loc} -> {s1.loc} không khớp kho quản lý {v.depot}"))
         kg = sum(om[o].kg for o in r.orders)
         m3 = sum(om[o].m3 for o in r.orders)
-        out.append(Check(kg <= v.cap_kg + EPS, "BR02", f"{v.id}: tải {kg:,.1f}/{v.cap_kg:,.0f} kg"))
-        out.append(Check(m3 <= v.cap_m3 + EPS, "BR03", f"{v.id}: thể tích {m3:,.2f}/{v.cap_m3:,.0f} m³"))
+        out.append(Check(kg <= v.cap_kg + EPS, "BR02", f"{v.id}: tải {fmt_num(kg, 1)}/{fmt_num(v.cap_kg, 0)} kg"))
+        out.append(Check(m3 <= v.cap_m3 + EPS, "BR03", f"{v.id}: thể tích {fmt_num(m3, 2)}/{fmt_num(v.cap_m3, 0)} m³"))
         wrong = [o for o in r.orders if v.depot not in om[o].allowed]
         out.append(Check(not wrong, "BR01", f"{v.id}: mọi đơn thuộc kho được phép" if not wrong else
                          f"{v.id}: giao sai kho các đơn {', '.join(wrong)}"))
@@ -113,8 +113,8 @@ KPI_LABELS = [
     ("tong_chi_phi", "Tổng chi phí (VND)", "{:,.0f}"),
     ("don_da_giao", "Đơn đã giao", "{:.0f}"),
     ("don_chua_phuc_vu", "Đơn chưa phục vụ", "{:.0f}"),
-    ("ty_le_phuc_vu", "Tỷ lệ phục vụ (%)", "{:,.2f}"),
-    ("ty_le_dung_han", "Tỷ lệ giao đúng hạn (%)", "{:,.2f}"),
+    ("ty_le_phuc_vu", "Tỉ lệ phục vụ (%)", "{:,.2f}"),
+    ("ty_le_dung_han", "Tỉ lệ giao đúng hạn (%)", "{:,.2f}"),
     ("don_tre", "Số đơn giao trễ", "{:.0f}"),
     ("su_dung_tai_trong", "Sử dụng tải trọng bình quân (%)", "{:,.2f}"),
     ("su_dung_the_tich", "Sử dụng thể tích bình quân (%)", "{:,.2f}"),

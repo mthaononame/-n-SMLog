@@ -7,7 +7,7 @@ from typing import Dict, List, Optional
 
 from . import app_root
 from .config import OSRM_URL
-from .models import Dataset, fmt_hhmm
+from .models import Dataset, fmt_hhmm, fmt_num
 from .solution import STOP_LABEL, Solution
 
 # cùng bảng màu với giao diện (smartlog/ui/theme.py: VEHICLE_PALETTE)
@@ -80,7 +80,7 @@ def build_map(ds: Dataset, sol: Optional[Solution] = None, road_geometry: bool =
                 line = osrm_geometry(pts, osrm_url)
                 if line is None:
                     notes.append(r.vehicle)
-            fg = folium.FeatureGroup(name=f"{html.escape(r.vehicle)} ({html.escape(r.depot)}) - {len(r.orders)} đơn, {r.km:.1f} km")
+            fg = folium.FeatureGroup(name=f"{html.escape(r.vehicle)} ({html.escape(r.depot)}) - {len(r.orders)} đơn, {fmt_num(r.km, 1)} km")
             dim = focus is not None and r.vehicle != focus
             folium.PolyLine(line or pts, color=col, weight=6 if (line and not dim) else 4,
                             opacity=0.25 if dim else 0.9,
@@ -108,13 +108,13 @@ def build_map(ds: Dataset, sol: Optional[Solution] = None, road_geometry: bool =
                    f"Xe <b>{html.escape(veh)}</b>, điểm thứ {s.seq}<br>Khung giờ {o.window_text}<br>"
                    f"Đến {fmt_hhmm(s.arrive)}, dỡ {fmt_hhmm(s.start)} - {fmt_hhmm(s.finish)}"
                    f"{' <b style=color:red>(TRỄ)</b>' if late else ''}<br>"
-                   f"{o.kg:g} kg; {o.m3:g} m³; kho cho phép {';'.join(o.allowed)}")
+                   f"{fmt_num(o.kg)} kg; {fmt_num(o.m3)} m³; kho cho phép {';'.join(o.allowed)}")
             border = "#d00" if late else "#fff"
         else:
             col, label, border = "#9e9e9e", "×" if sol else "", "#555"
             why = dict(sol.unassigned).get(o.id, "") if sol else ""
             pop = (f"<b>{html.escape(o.id)}</b> - {html.escape(o.name)}<br>{html.escape(o.address)}<br>"
-                   f"Khung giờ {o.window_text}; {o.kg:g} kg; {o.m3:g} m³"
+                   f"Khung giờ {o.window_text}; {fmt_num(o.kg)} kg; {fmt_num(o.m3)} m³"
                    + (f"<br><b>Chưa phục vụ:</b> {html.escape(why)}" if why else ""))
         icon = folium.DivIcon(html=(f'<div style="background:{col};color:#fff;border:2px solid {border};'
                                     'border-radius:50%;width:24px;height:24px;line-height:20px;text-align:center;'
@@ -160,12 +160,12 @@ def build_google_map(ds: Dataset, sol: Optional[Solution], geos: dict, api_key: 
                     f"Xe <b>{html.escape(veh)}</b>, điểm thứ {s.seq}, khung giờ {o.window_text}<br>"
                     f"Đến {fmt_hhmm(s.arrive)}, dỡ {fmt_hhmm(s.start)}–{fmt_hhmm(s.finish)}"
                     + (", <b style='color:#B42318'>TRỄ</b>" if s.late_min > 0 else "")
-                    + f"<br>{o.kg:g} kg, {o.m3:g} m³")
+                    + f"<br>{fmt_num(o.kg)} kg, {fmt_num(o.m3)} m³")
             data["orders"].append({"lat": o.lat, "lng": o.lon, "label": str(s.seq), "color": colors.get(veh, "#333"),
                                    "late": s.late_min > 0, "veh": veh, "title": html.escape(f"{o.id} {o.name}"), "html": info})
         else:
             info = (f"<b>{html.escape(o.id)}</b> - {html.escape(o.name)}<br>{html.escape(o.address)}<br>"
-                    f"Khung giờ {o.window_text}, {o.kg:g} kg, {o.m3:g} m³"
+                    f"Khung giờ {o.window_text}, {fmt_num(o.kg)} kg, {fmt_num(o.m3)} m³"
                     + (f"<br><b>Chưa phục vụ:</b> {html.escape(unassigned[o.id])}" if o.id in unassigned else ""))
             data["orders"].append({"lat": o.lat, "lng": o.lon, "label": "×" if sol else "", "color": "#9e9e9e",
                                    "late": False, "veh": "", "title": html.escape(f"{o.id} {o.name}"), "html": info})

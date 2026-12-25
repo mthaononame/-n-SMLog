@@ -37,6 +37,8 @@ class DataFrameModel(QAbstractTableModel):
         if role in (Qt.DisplayRole, Qt.ToolTipRole):
             if v is None or (isinstance(v, float) and v != v):
                 return ""
+            if isinstance(v, float):        # 1234.5 hiện thành 1.234,5
+                return f"{v:,}".translate(str.maketrans(",.", ".,"))
             return str(v)
         if role == Qt.BackgroundRole and self._row_color is not None:
             c = self._row_color(self._df.iloc[index.row()])
@@ -85,11 +87,13 @@ def fit_columns(t: QTableView, max_width=360):
 
 class FitColumns(QObject):
     """Giữ mọi cột nằm trọn trong bề ngang bảng: cột trong flex (tên cột: tỉ lệ) chia phần còn lại và tự xuống dòng,
-    các cột khác vừa nội dung. Tính lại mỗi khi bảng đổi kích thước nên cột cuối không bị đẩy ra ngoài khung."""
+    các cột khác vừa nội dung. Bảng hẹp mà cột flex chưa được một nửa bề ngang thì thu bớt các cột trong shrink
+    (tên cột: độ rộng nhỏ nhất) theo thứ tự đã ghi. Tính lại mỗi khi bảng đổi kích thước nên cột cuối không bị đẩy ra ngoài khung."""
 
-    def __init__(self, table: QTableView, flex: dict, max_height: Optional[int] = None):
+    def __init__(self, table: QTableView, flex: dict, max_height: Optional[int] = None, shrink: Optional[dict] = None):
         super().__init__(table)
         self.table, self.flex, self.max_height, self._width = table, flex, max_height, -1
+        self.shrink = shrink or {}
         table.setWordWrap(True)
         table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         table.horizontalHeader().setStretchLastSection(False)
@@ -114,6 +118,13 @@ class FitColumns(QObject):
                 w = min(t.columnWidth(c) + 14, 200)
                 t.setColumnWidth(c, w)
                 used += w
+        lack = self._width // 2 - (self._width - used)
+        for n, least in self.shrink.items():
+            if lack > 0 and n in names:
+                c = names.index(n)
+                cut = min(lack, max(0, t.columnWidth(c) - least))
+                t.setColumnWidth(c, t.columnWidth(c) - cut)
+                used, lack = used - cut, lack - cut
         room, total = max(self._width - used, 120 * len(flex)), sum(self.flex[names[c]] for c in flex)
         for c in flex:
             t.setColumnWidth(c, int(room * self.flex[names[c]] / total))

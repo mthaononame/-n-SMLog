@@ -1,6 +1,6 @@
 # ADR 0001: Dùng Google OR-Tools làm bộ giải định tuyến
 
-- Trạng thái: Chấp nhận (11/2026)
+- Trạng thái: Được thay bằng [ADR 0005](0005-ils-pyvrp.md) (24/12/2026); OR-Tools còn là bộ giải dự phòng
 
 ## Bối cảnh
 Bài toán nhiều kho, khung giờ cứng, hai chiều tải (kg, m³), đơn chỉ được phục vụ từ một số kho. Cần lời giải tốt

@@ -14,13 +14,12 @@ import html
 from typing import Iterable, Optional
 
 from .directions import gmaps_urls
-from .models import Dataset, fmt_hhmm
+from .models import Dataset, fmt_hhmm, fmt_num
 from .solution import STOP_LABEL, Solution
 
 
 def _n(x: float, nd: int = 1) -> str:
-    s = f"{x:,.{nd}f}"
-    return s.replace(",", "X").replace(".", ",").replace("X", ".")
+    return fmt_num(x, nd)
 
 
 def _e(x) -> str:

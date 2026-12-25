@@ -22,7 +22,7 @@ from PyQt5.QtWidgets import QApplication, QToolButton, QWidget
 from .. import __version__
 from ..advice import reason_advice
 from ..mapview import vehicle_colors
-from ..models import Dataset, fmt_hhmm
+from ..models import Dataset, fmt_hhmm, fmt_num
 from ..solution import STOP_LABEL, Solution
 from .theme import C, qfont
 
@@ -187,6 +187,12 @@ class OsmMap(QWidget):
             self._btns.append(b)
 
     # ------------------------------------------------------------------ dữ liệu
+    def clear(self):
+        """Bỏ tuyến và điểm của bộ dữ liệu trước (khi bộ mới mở không đọc được)."""
+        self.routes, self.points, self.depots, self.note = [], [], [], ""
+        self._hover = self._picked = self._scene_key = None
+        self.update()
+
     def set_data(self, ds: Dataset, sol: Optional[Solution], geos: Optional[dict] = None,
                  focus: Optional[str] = None, hidden: Optional[set] = None, note: str = ""):
         hidden, geos = hidden or set(), geos or {}
@@ -208,7 +214,7 @@ class OsmMap(QWidget):
         self.routes.sort(key=lambda r: not r["dim"])      # tuyến đang chọn vẽ sau cùng
         why = dict(sol.unassigned) if sol else {}
         for o in ds.orders:
-            lines = [f"{o.id}  {o.name}", o.address, f"Khung giờ {o.window_text}", f"{o.kg:g} kg, {o.m3:g} m³"]
+            lines = [f"{o.id}  {o.name}", o.address, f"Khung giờ {o.window_text}", f"{fmt_num(o.kg)} kg, {fmt_num(o.m3)} m³"]
             veh, late, color, label = "", False, "#7C8783", "×" if sol else ""
             if o.id in seq:
                 veh, s = seq[o.id]

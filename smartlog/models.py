@@ -65,6 +65,14 @@ def fmt_hhmm(minutes: float) -> str:
     return f"{m // 60:02d}:{m % 60:02d}"
 
 
+def fmt_num(x: float, nd: Optional[int] = None) -> str:
+    """Số kiểu Việt Nam với nd chữ số thập phân; không ghi nd thì bỏ phần thừa: 2900 -> '2.900', 7.25 -> '7,25'."""
+    s = f"{x:,.{3 if nd is None else nd}f}"
+    if nd is None:
+        s = s.rstrip("0").rstrip(".")
+    return s.translate(str.maketrans(",.", ".,"))
+
+
 # ----------------------------------------------------------------------------- thực thể
 @dataclass
 class Depot:

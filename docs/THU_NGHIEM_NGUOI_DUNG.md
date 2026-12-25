@@ -1,6 +1,6 @@
 # Kịch bản thử nghiệm với nhân viên điều phối
 
-Mục đích: có bằng chứng ứng dụng đủ dễ dùng cho một nhân viên điều phối mới (yêu cầu “Khả năng sử dụng”, báo cáo Bảng 3.2), trước khi dùng trong vận hành thật. Đây là việc còn lại của TV3 (báo cáo Bảng 7.1).
+Mục đích: có bằng chứng ứng dụng đủ dễ dùng cho một nhân viên điều phối mới (yêu cầu “Khả năng sử dụng”, báo cáo Bảng 3.2), trước khi dùng trong vận hành thật. Đây là việc còn lại của TV3 (báo cáo Bảng 8.1).
 
 ## Chuẩn bị
 
@@ -27,6 +27,6 @@ Với mỗi nhiệm vụ: thời gian (giây), kết quả (tự làm, có trợ
 
 - Ít nhất 4/5 nhiệm vụ tự làm được mà không cần trợ giúp.
 - NV1 xong trong 2 phút.
-- Mọi chỗ vướng được ghi lại thành một dòng trong `docs/NHAT_KY_LOI.csv` (mức “Thấp” nếu chỉ là cách diễn đạt) và sửa trước khi dùng thật.
+- Mọi chỗ vướng được ghi vào cột `cho_vuong` của phiếu thử nghiệm và xử lý trước khi dùng thật.
 
 Không điền số liệu thử nghiệm khi chưa thực hiện thật với người tham gia.

@@ -25,7 +25,8 @@ from ..export import run_tv5_checker, unassigned_df
 from ..mapview import build_map, vehicle_colors
 from ..models import fmt_hhmm
 from ..solution import END_LABEL, START_LABEL, STOP_LABEL, Solution
-from .components import (Button, EmptyState, HoverCard, Meter, RouteStrip, Segmented, StatStrip, pill, repolish)
+from .components import (Button, ElideLabel, EmptyState, HoverCard, Meter, RouteStrip, Segmented, StatStrip, pill,
+                         repolish)
 from .osm_map import OsmMap
 from .theme import C, qfont
 from .widgets import DataFrameModel, FitColumns, Worker, WorkerSignals, fit_columns, make_table
@@ -234,6 +235,7 @@ class ResultsMapMixin:
         det = QSplitter(Qt.Horizontal)
         left = QFrame()
         left.setObjectName("panel")
+        left.setMinimumWidth(172)       # đủ chỗ cho "V01   kho K01" khi cửa sổ hẹp
         ll = QVBoxLayout(left)
         ll.setContentsMargins(8, 10, 8, 8)
         lab = QLabel("Xe")
@@ -257,7 +259,7 @@ class ResultsMapMixin:
         self.lbl_vtitle = QLabel("")
         self.lbl_vtitle.setObjectName("h2")
         hr.addWidget(self.lbl_vtitle)
-        self.lbl_vsub = QLabel("")
+        self.lbl_vsub = ElideLabel()
         self.lbl_vsub.setObjectName("muted")
         hr.addWidget(self.lbl_vsub)
         hr.addStretch(1)
@@ -347,6 +349,7 @@ class ResultsMapMixin:
         while self.card_grid.count():
             it = self.card_grid.takeAt(0)
             if it.widget():
+                it.widget().hide()          # ẩn ngay, vì deleteLater chỉ xóa ở vòng lặp sự kiện sau
                 it.widget().deleteLater()
 
     def show_solution(self):
@@ -400,7 +403,9 @@ class ResultsMapMixin:
             self.card_grid.addWidget(card, i // 2, i % 2)
         for c in range(2):
             self.card_grid.setColumnStretch(c, 1)
-        self.lbl_unused.setVisible(False)
+        slow = getattr(self, "_plan_factor", 1.0)
+        self.lbl_unused.setText(f"Thời gian chạy xe đã tính chậm {_n(slow)} lần so với OSRM.")
+        self.lbl_unused.setVisible(slow != 1.0)
 
         raw = unassigned_df(ds, s)
         un = pd.DataFrame({"ma_don": raw["ma_don"], "ten_khach_hang": raw["ten_khach_hang"],
@@ -690,7 +695,11 @@ class ResultsMapMixin:
         self.refresh_map()
 
     def refresh_map(self):
-        if self.ds is None or not hasattr(self, "veh_map_list"):
+        if not hasattr(self, "veh_map_list"):
+            return
+        if self.ds is None:
+            self.map_stack.setCurrentWidget(self.osm_map)
+            self.osm_map.clear()
             return
         sol, src = self._map_solution(), self._source()
         geos = self.geos.get((sol.method, src)) if sol else None
@@ -799,7 +808,7 @@ class ResultsMapMixin:
         wk.signals.log.connect(lambda m: self.statusBar().showMessage(m, 4000))
         wk.signals.done.connect(lambda res, m=s.method, p=prov: self._routes_done(m, p, res))
         wk.signals.failed.connect(lambda e: self._failed("Không lấy được đường đi", e))
-        self.pool.start(wk)
+        self._run_job(wk)
 
     def _routes_done(self, method, prov, res):
         self._stop()

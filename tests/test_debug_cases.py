@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Kiểm thử theo năm nhóm: bình thường, dữ liệu sai, biên, sự cố, tích hợp.
-Các ca có mã BUG-xx khóa lại lỗi đã tìm và sửa (xem docs/BAO_CAO_DEBUG.md). Chạy: python -m pytest"""
+Chạy: python -m pytest"""
 import contextlib
 import csv
 import io
@@ -125,7 +125,7 @@ class TestInvalid(Case):
     def test_bug03_reversed_shift_does_not_crash_solver(self):
         self.edit("vehicles.csv", 0, gio_bat_dau_ca="19:00", gio_ket_thuc_ca="06:00")
         self.assertIn("E_TIME_ORDER", self.codes())
-        ds, _, s = self.solve()                      # trước đây: Exception "CP Solver fail"
+        ds, _, s = self.solve()                      # không được ném ngoại lệ
         self.assertTrue(any("Bỏ qua xe" in n for n in s.notes))
         self.assertNotIn(ds.vehicles[0].id, [r.vehicle for r in s.routes])
 

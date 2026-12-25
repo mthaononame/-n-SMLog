@@ -1,7 +1,7 @@
 # Smart Logistics App
 
 [![CI](https://github.com/mthaononame/-n-SMLog/actions/workflows/ci.yml/badge.svg)](https://github.com/mthaononame/-n-SMLog/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.10–3.13-blue)
+![Python](https://img.shields.io/badge/python-3.10–3.14-blue)
 ![Phiên bản](https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-1.1.0-green)
 
 Ứng dụng Windows giúp điều phối viên lập kế hoạch giao hàng trong ngày từ nhiều kho: chọn xe cho từng đơn, sắp thứ
@@ -32,7 +32,7 @@ tự giao, tính giờ đến, kiểm tra mọi điều kiện, in chứng từ 
 | **Người dùng** | Điều phối viên vận tải, nhân viên kho của doanh nghiệp giao hàng vừa và nhỏ |
 | **Đầu vào** | Ba tệp CSV hoặc một tệp Excel: kho, đội xe, đơn hàng trong ngày |
 | **Đầu ra** | Kế hoạch xe nào chở đơn nào, theo thứ tự nào, giờ đến từng điểm; bản đồ tuyến; lệnh vận chuyển và phiếu giao hàng để in; tệp Excel, CSV |
-| **Công nghệ** | Python, PyQt5 (giao diện), Google OR-Tools (tối ưu), OSRM (quãng đường theo đường thực), Folium/Leaflet (bản đồ) |
+| **Công nghệ** | Python, PyQt5 (giao diện), ILS qua PyVRP (tối ưu, dự phòng Google OR-Tools), OSRM (quãng đường theo đường thực), OpenStreetMap vẽ bằng Qt (bản đồ trong app), Folium/Leaflet (bản đồ xuất ra) |
 | **Phạm vi** | Một ngày, một người dùng, chạy trên máy Windows; dữ liệu thử nghiệm ở TP.HCM |
 
 Nhóm thực hiện:
@@ -73,9 +73,11 @@ Kế hoạch phải thỏa các ràng buộc cứng:
 - **Nhập và kiểm tra dữ liệu:** đọc CSV hoặc Excel; kiểm tra ba mức ERROR / WARNING / INFO, chỉ rõ tệp, dòng, cột
   cần sửa; tự chuyển tệp lưu sai định dạng (dấu `;`, bảng mã Windows) về chuẩn và giữ bản gốc.
 - **Quãng đường theo đường thực:** ma trận km và phút lấy từ OSRM (dữ liệu OpenStreetMap), lưu lại để các lần sau
-  chạy không cần mạng; không dùng đường chim bay.
-- **Lập kế hoạch tối ưu:** OR-Tools với chi phí cố định và chi phí theo km của từng xe; giới hạn thời gian giải
+  chạy không cần mạng; tọa độ trong tệp dữ liệu thay đổi thì tự lấy lại; không dùng đường chim bay.
+- **Lập kế hoạch tối ưu:** ILS với chi phí cố định và chi phí theo km của từng xe; giới hạn thời gian giải
   tự chọn theo số đơn (10 / 30 / 120 giây).
+- **Chừa thời gian theo tình trạng đường:** thông thoáng (như OSRM), đường đông (chậm 1,5 lần), kẹt xe (chậm 2 lần);
+  thời gian đi được nhân trước khi xếp xe, quãng đường giữ nguyên.
 - **Tự kiểm tra kết quả:** kiểm tra lại từng điều kiện (giao lặp, bỏ sót, sai kho, quá tải, trễ giờ, về kho quá ca),
   độc lập với bộ giải; chạy được công cụ kiểm tra của TV5.
 - **Giải thích đơn chưa giao:** lý do cụ thể, ví dụ "nặng hơn mọi xe", "không kịp khung giờ", "thiếu năng lực
@@ -84,7 +86,7 @@ Kế hoạch phải thỏa các ràng buộc cứng:
   tuyến theo màu xe, mở chỉ đường Google Maps cho tài xế.
 - **Chứng từ giao hàng:** lệnh vận chuyển kiêm bảng kê theo xe, phiếu giao hàng theo đơn, in A4.
 - **Xuất kết quả:** CSV theo định dạng của TV5, Excel nhiều sheet, bản đồ HTML.
-- **Chế độ nâng cao:** đổi máy chủ OSRM, chiến lược tìm kiếm, giới hạn thời gian; ghi đè chi phí F, c cho mọi xe
+- **Chế độ nâng cao:** đổi máy chủ OSRM, chọn bộ giải (ILS hoặc OR-Tools để đối chứng), giới hạn thời gian; ghi đè chi phí F, c cho mọi xe
   để thử độ nhạy.
 
 ## 4. Kiến trúc hệ thống (System architecture)
@@ -97,17 +99,17 @@ Kế hoạch phải thỏa các ràng buộc cứng:
                │ gọi hàm, chạy nền (QThreadPool)                      │ Solution, KPI
 ┌──────────────▼──────────────── Lõi xử lý (smartlog) ─────────────────┴──────────────┐
 │ models ─► validation ─► matrix ─► solver ─► evaluate ─► mapview / delivery_sheet /  │
-│ (đọc)     (kiểm tra)    (OSRM)    (OR-Tools) (tự kiểm)   export                     │
+│ (đọc)     (kiểm tra)    (OSRM)    (ILS)      (tự kiểm)   export                     │
 └──────┬───────────────────────┬──────────────────────────────────────────────────────┘
        │                       │ HTTP
   Tệp CSV trong thư mục   Máy chủ OSRM (Table, Route) · ô bản đồ OSM/Esri · Google (tùy chọn)
 ```
 
 Luồng dữ liệu: `load_dataset` → `validate_folder` (có ERROR thì dừng) → `road_matrix` (đã lưu hoặc lấy từ OSRM)
-→ `solve_ortools` → `verify`, `kpis` → giao diện, `build_map`, `build_sheets_html`, `export_all`.
+→ `solve_plan` (ILS, dự phòng OR-Tools) → `verify`, `kpis` → giao diện, `build_map`, `build_sheets_html`, `export_all`.
 
 Chi tiết module, giao diện tệp và API, rủi ro kỹ thuật: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-Lý do của các lựa chọn chính (OR-Tools, OSRM, CSV, PyQt5): [docs/adr/](docs/adr/).
+Lý do của các lựa chọn chính (ILS, OR-Tools, OSRM, CSV, PyQt5): [docs/adr/](docs/adr/).
 
 ## 5. Cấu trúc thư mục (Folder structure)
 
@@ -123,7 +125,8 @@ SmartLogisticsApp/
 │   ├── models.py              Đọc CSV, cận dưới số xe K_min
 │   ├── validation.py          Kiểm tra dữ liệu (gọi validate_data.py của TV1)
 │   ├── matrix.py              Ma trận quãng đường OSRM
-│   ├── solver.py              Mô hình OR-Tools
+│   ├── ils.py                 Bộ giải chính ILS (PyVRP)
+│   ├── solver.py              Mô hình OR-Tools (đối chứng, dự phòng)
 │   ├── baseline.py            First-Fit (đối chứng, dự phòng)
 │   ├── solution.py            Lịch trình, lý do đơn chưa giao
 │   ├── evaluate.py            Tự kiểm tra, chỉ số KPI
@@ -136,11 +139,11 @@ SmartLogisticsApp/
 │   ├── du_lieu_goc/           Bộ gốc: 2 kho, 4 xe, 10 đơn
 │   ├── scenarios/S01…S05/     Năm kịch bản
 │   ├── kiem_thu/              45 bộ kiểm thử mở rộng (quy mô, biên, lỗi nhập, một tuần vận hành)
-│   ├── benchmark/solomon/     12 bài Solomon và kết quả
+│   ├── benchmark/solomon/     12 bài Solomon; kết quả 12 bài và 44 bài
 │   └── mau_excel/             Mẫu Excel để nhập dữ liệu
-├── tests/                     Kiểm thử tự động (pytest / unittest)
+├── tests/                     Kiểm thử tự động (pytest)
 ├── tools/                     Công cụ dòng lệnh: lấy đường thực, chạy lại TC, Solomon, kiểm thử mở rộng
-├── docs/                      Kiến trúc, ADR, hướng dẫn, báo cáo debug, kiểm chứng, đánh giá tiêu chuẩn
+├── docs/                      Kiến trúc, ADR, hướng dẫn, so sánh thuật toán, kiểm chứng, đánh giá tiêu chuẩn
 └── assets/                    Biểu tượng, phông chữ, Leaflet
 ```
 
@@ -148,8 +151,9 @@ SmartLogisticsApp/
 
 ### Yêu cầu
 
-- Windows 10/11 64-bit, **Python 3.10–3.13 (64-bit)** (khi cài, đánh dấu *Add python.exe to PATH*).
-- Internet ở lần chạy đầu (cài thư viện) và khi mở bộ dữ liệu mới (lấy quãng đường OSRM).
+- Windows 10/11 64-bit, **Python 3.10–3.14 (64-bit)** (khi cài, đánh dấu *Add python.exe to PATH*).
+- Internet ở lần chạy đầu (cài thư viện) và khi mở bộ dữ liệu mới hoặc vừa sửa tọa độ (lấy quãng đường OSRM). Các lần sau
+  mở app và lập kế hoạch không cần mạng; bản đồ nền thì cần.
 
 ### Cài đặt và chạy
 
@@ -188,12 +192,15 @@ Người phát triển:
 ```bash
 pip install -r requirements-dev.txt
 ruff check smartlog tests tools main.py         # kiểm tra mã
-python -m pytest --cov                          # 101 kiểm thử + độ phủ
+python -m pytest --cov                          # 111 kiểm thử + độ phủ
 python tools/chay_solomon.py --time 60          # kiểm chứng trên bộ Solomon (khoảng 12 phút)
 run_kiem_thu_mo_rong.bat                        # 45 kịch bản mở rộng (khoảng 20 phút)
+python tests/ui_kiem_thu.py                     # giao diện: mở 45 bộ dữ liệu, đổi bộ khi đang tính, sửa tệp rồi Tải lại
+python tests/ui_bam_ngau_nhien.py 60            # giao diện: bấm ngẫu nhiên trong 60 giây
 ```
 
-Kiểm thử chia năm nhóm: bình thường, dữ liệu sai, biên, sự cố, tích hợp (`tests/test_debug_cases.py`).
+Kiểm thử gồm lõi nghiệp vụ, bộ giải ILS (`tests/test_ils.py`), gợi ý cách sửa, khung bản đồ và năm nhóm tình huống: bình thường,
+dữ liệu sai, biên, sự cố, tích hợp (`tests/test_debug_cases.py`).
 GitHub Actions chạy ruff và pytest trên Windows và Ubuntu mỗi lần push.
 
 ### Cấu hình
@@ -228,9 +235,9 @@ V01,K01,2500,15,06:00,19:00,12000,800000
 | V01 | K01 → D10 → D04 → D09 → D08 → D05 → K01 | 51,2 km | 1.964,7 kg |
 | V02 | K01 → D02 → D03 → D01 → D06 → D07 → K01 | 30,9 km | 1.772,0 kg |
 
-2 xe (bằng cận dưới K_min = 2), giao 10/10 đơn, 100% đúng giờ, 82,1 km, chi phí 2.585.788 VND.
+2 xe (bằng cận dưới K_min = 2), giao 10/10 đơn, theo kế hoạch đơn nào cũng kịp giờ, 82,1 km, chi phí 2.585.788 VND.
 
-`tuyen_or_tools.csv` (trích):
+`tuyen_ils.csv` (trích):
 
 ```csv
 ma_xe,kho_xuat_phat,thu_tu_diem,ma_diem,loai_diem,ten_diem,gio_den,bat_dau_do,do_xong,cho_phut,han_giao,khoi_luong_kg,the_tich_m3,km_tu_diem_truoc
@@ -240,7 +247,7 @@ V01,K01,2,D04,Điểm giao,Aeon Tân Phú,10:41,10:41,11:00,0,07:00-12:00,411.6,
 ```
 
 Thư mục xuất gồm: `tuyen_*.csv`, `don_chua_phuc_vu_*.csv`, `kpi_so_sanh.csv`, `ket_qua_smart_logistics.xlsx`
-(thông tin, KPI, tuyến, xe, đơn chưa giao, tự kiểm tra), `ban_do_tuyen.html`.
+(thông tin, KPI, tuyến, xe, đơn chưa giao, tự kiểm tra), `ban_do_tuyen.html`, `phieu_giao_hang.html`.
 
 | Lịch trình chi tiết | Lệnh vận chuyển in cho tài xế |
 |---|---|
@@ -248,50 +255,54 @@ Thư mục xuất gồm: `tuyen_*.csv`, `don_chua_phuc_vu_*.csv`, `kpi_so_sanh.c
 
 ## 8. Kết quả (Results)
 
-**So với cách phân xe thủ công (First-Fit)** trên sáu bộ dữ liệu, quãng đường thực OSRM (báo cáo, Bảng 6.8):
+**So với cách phân xe thủ công (First-Fit)** trên sáu bộ dữ liệu, quãng đường thực OSRM, ILS 30 giây mỗi bộ (báo cáo, Bảng 7.8):
 
-| Bộ | Số xe FF → OR (K_min) | Km FF → OR | Chi phí FF → OR (VND) | Đúng hạn FF → OR |
+| Bộ | Số xe FF → ILS (K_min) | Km FF → ILS | Chi phí FF → ILS (VND) | Đúng hạn FF → ILS |
 |---|---|---|---|---|
 | Gốc | 3 → **2** (2) | 117,2 → **82,1** | 3.806.388 → **2.585.788** | 90% → **100%** |
 | S01 | 4 → 4 (4) | 176,8 → **130,0** | 5.321.072 → **4.760.312** | 80% → **100%** |
-| S02 | 6 → 6 (6) | 274,6 → **181,1** | 8.095.236 → **6.972.696** | 89,3% → **100%** |
-| S03 | 4 → 4 (4) | 176,8 → **167,5** | 5.321.072 → **5.209.844** | 44% → **100%** |
-| S04 | 3 → 3 (3) | 181,5 → **153,7** | 4.578.060 → **4.244.376** | 82,6% → **100%** |
-| S05 | 4 → 4 (7) | 183,7 → **134,7** | 5.404.604 → **4.816.544** | 77,8% → **100%** |
+| S02 | 6 → 6 (6) | 274,6 → **180,7** | 8.095.236 → **6.968.628** | 89,3% → **100%** |
+| S03 | 4 → 4 (4) | 176,8 → **163,5** | 5.321.072 → **5.161.628** | 44% → **100%** |
+| S04 | 3 → 3 (3) | 181,5 → **150,7** | 4.578.060 → **4.207.980** | 82,6% → **100%** |
+| S05 | 4 → 4 (7) | 183,7 → **133,9** | 5.404.604 → **4.806.344** | 77,8% → **100%** |
 
-- Tổng quãng đường sáu bộ giảm từ 1.110,5 km xuống 849,1 km. Chi phí giảm 2,1–32,1%.
-- Mọi đơn được giao đều đúng hạn. Ở 5/6 bộ, số xe bằng đúng cận dưới lý thuyết K_min, tức tối ưu về số xe.
+- Tổng quãng đường sáu bộ giảm từ 1.110,5 km xuống 840,9 km (24,3%). Chi phí từng bộ giảm 3,0–32,1%.
+- Mọi đơn được giao đều đúng hạn theo kế hoạch. Ở 5/6 bộ, số xe bằng đúng cận dưới lý thuyết K_min, tức tối ưu về số xe.
 - S04, S05: bộ giải giao được nhiều đơn hơn First-Fit và vẫn rẻ hơn.
 
-**So với chuẩn quốc tế (bộ Solomon, 12 bài × 100 khách, 60 giây mỗi bài):**
-- 12/12 bài khả thi.
-- 7/12 bài dùng đúng số xe của kết quả tốt nhất đã công bố; ở 7 bài này quãng đường chênh trung bình 0,42%.
-- 4 bài nhóm C trùng đúng kết quả tốt nhất.
+**Trên dữ liệu không dùng để chọn thuật toán:**
 
-Chi tiết: [docs/KIEM_CHUNG_SOLOMON.md](docs/KIEM_CHUNG_SOLOMON.md).
+| Dữ liệu | ILS | OR-Tools (Guided Local Search) |
+|---|---|---|
+| Đơn giao thuốc ở Hy Lạp, 6 ngày, 445 đơn | 19 xe; 1.587 km; 0 đơn trễ | 23 xe; 1.712 km; 0 đơn trễ |
+| Bộ chuẩn Solomon, 44 bài × 100 khách | 41 bài bằng số xe tốt nhất đã công bố | 24 bài |
+| ORTEC, 16 bài giao hàng thật ở Mỹ | tổng thời gian lái ít hơn trung bình 7,2% | mốc so sánh |
+| Nhiều kho TP.HCM, 20 bộ mô phỏng, 1.020 đơn | 89 xe; 3.588 km; 0 đơn trễ | 95 xe; 3.788 km; 0 đơn trễ |
+
+Chi tiết: [docs/SO_SANH_THUAT_TOAN.md](docs/SO_SANH_THUAT_TOAN.md), [docs/KIEM_CHUNG_SOLOMON.md](docs/KIEM_CHUNG_SOLOMON.md).
 
 **Chất lượng phần mềm:**
 
 | Hạng mục | Kết quả |
 |---|---|
-| Kiểm thử tự động | 101 kiểm thử qua; độ phủ lõi 84% |
+| Kiểm thử tự động | 111 kiểm thử qua; độ phủ lõi 85% |
 | Trường hợp kiểm thử TC01–TC10 | Đều đạt |
 | Kiểm thử mở rộng | 45 kịch bản: quy mô 1–300 đơn, 13 tình huống biên, 18 lỗi nhập liệu, một tuần vận hành |
-| Lỗi tìm và sửa trong debug | 5 lỗi, gồm 2 lỗi bảo mật ([docs/BAO_CAO_DEBUG.md](docs/BAO_CAO_DEBUG.md)) |
+| Kiểm thử giao diện | Mở 45 bộ dữ liệu, đổi bộ khi đang tính, sửa tệp rồi tải lại; bấm ngẫu nhiên hơn 2.000 lần, không gặp lỗi |
 
 ## 9. Hạn chế (Limitations)
 
 | Hạn chế | Ảnh hưởng |
 |---|---|
-| Thời gian đi là thời gian chạy tự do của OSRM, chưa tính ùn tắc | Giờ đến có thể sớm hơn thực tế. S03 khi nhân thời gian 1,5 lần phải bỏ 1 đơn |
+| Thời gian đi của OSRM là khi đường thông thoáng; ứng dụng chỉ nhân một hệ số cho cả ngày, chưa tính riêng từng giờ | Giờ đến có thể sớm hơn thực tế. S03 khi nhân thời gian 1,5 lần phải bỏ 1 đơn |
 | Hồ sơ OSRM là ô tô, chưa xét đường cấm tải, giờ cấm tải | Tuyến có thể không đi được với xe tải thật |
-| OR-Tools là phương pháp gần đúng, có giới hạn thời gian | Không chứng minh được tối ưu (trừ số xe khi bằng K_min); chạy lại có thể lệch tới 1,5% chi phí. Trên bộ Solomon, khung giờ hẹp có thể dùng thêm 1–3 xe |
+| ILS là phương pháp gần đúng, có giới hạn thời gian | Không chứng minh được tối ưu (trừ số xe khi bằng K_min). Trên 44 bài Solomon để đánh giá, 41 bài bằng số xe tốt nhất đã công bố, 3 bài thêm 1 xe |
 | Chi phí 800.000 VND/xe/ca và 12.000 VND/km là giả định | Cần thay bằng số liệu của doanh nghiệp (sửa trong `vehicles.csv` hoặc chế độ nâng cao) |
-| Dữ liệu mô phỏng, tọa độ D11–D28 xấp xỉ | Chưa kiểm chứng trên dữ liệu vận hành thật |
+| Dữ liệu TP.HCM là mô phỏng, tọa độ D11–D28 xấp xỉ | Thuật toán đã thử với đơn thật ở Hy Lạp và Mỹ, chưa có đơn của doanh nghiệp Việt Nam |
 | Chưa thử với người dùng thật | Chưa có số đo về mức dễ dùng |
 | Một người dùng, lưu CSV, không đăng nhập | Chưa dùng chung nhiều người; Google API key lưu dạng chữ trong cài đặt Windows |
 | Máy chủ OSRM công cộng là bản demo | Có thể chậm hoặc từ chối khi gọi nhiều; doanh nghiệp nên tự dựng máy chủ |
-| Chưa thử quy mô hàng nghìn đơn | Thời gian giải tăng nhanh theo số đơn |
+| Bộ rất lớn cần giải lâu hơn | Đã thử tới 2.000 đơn với quãng đường ước lượng; từ 1.000 đơn nên giải lâu hơn 2 phút hoặc chia theo khu vực |
 
 ## 10. Hướng phát triển (Future improvements)
 
@@ -301,10 +312,10 @@ Chi tiết: [docs/KIEM_CHUNG_SOLOMON.md](docs/KIEM_CHUNG_SOLOMON.md).
 - Chọn giấy phép mã nguồn, bật bảo vệ nhánh `main`, thêm quét bảo mật thư viện (pip-audit, Dependabot).
 
 **Mô hình**
-- Thời gian đi theo khung giờ hoặc hệ số ùn tắc đo được.
+- Hệ số thời gian riêng cho từng tuyến, học từ lịch sử chạy xe của doanh nghiệp; thời gian đi theo khung giờ.
 - Hồ sơ xe tải, giờ cấm tải.
 - Nhiều chuyến mỗi xe; thời gian dỡ theo khối lượng; khung giờ mềm (cho trễ có phạt) cho giao hàng B2C.
-- Bước chuyên giảm số xe khi khung giờ hẹp (điểm yếu thấy trên bộ Solomon).
+- In giờ rời kho sớm hơn giờ muộn nhất để chịu được đường chậm.
 
 **Vận hành**
 - Lập lại kế hoạch giữa ngày từ vị trí hiện tại của xe (đơn gấp, xe hỏng).
@@ -319,8 +330,8 @@ Chi tiết: [docs/KIEM_CHUNG_SOLOMON.md](docs/KIEM_CHUNG_SOLOMON.md).
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/adr/](docs/adr/) | Kiến trúc, quyết định thiết kế |
 | [docs/DATA_GUIDE.md](docs/DATA_GUIDE.md) | Cột dữ liệu và đơn vị |
 | [docs/HUONG_DAN_NHANH.md](docs/HUONG_DAN_NHANH.md) | Hướng dẫn sử dụng |
+| [docs/SO_SANH_THUAT_TOAN.md](docs/SO_SANH_THUAT_TOAN.md) | So sánh và lựa chọn thuật toán, dự đoán thời gian xe chạy |
 | [docs/KIEM_CHUNG_SOLOMON.md](docs/KIEM_CHUNG_SOLOMON.md) | Kiểm chứng trên bộ chuẩn quốc tế |
-| [docs/BAO_CAO_DEBUG.md](docs/BAO_CAO_DEBUG.md) | Báo cáo debug |
 | [docs/DANH_GIA_TIEU_CHUAN.md](docs/DANH_GIA_TIEU_CHUAN.md) | Tự đánh giá theo ISO/IEC 25010 |
 | [CHANGELOG.md](CHANGELOG.md) | Thay đổi theo phiên bản |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Quy trình nhánh, commit, pull request |
@@ -330,6 +341,7 @@ Thư viện và dữ liệu bên thứ ba giữ giấy phép riêng:
 
 | Thành phần | Giấy phép |
 |---|---|
+| PyVRP (ILS) | MIT |
 | Google OR-Tools | Apache 2.0 |
 | PyQt5 | GPL v3 (phát hành tệp .exe ra ngoài phải tuân theo GPL, hoặc mua giấy phép thương mại của Riverbank) |
 | Leaflet | BSD-2-Clause |

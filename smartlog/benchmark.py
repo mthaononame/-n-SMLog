@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Thực nghiệm hàng loạt: chạy First-Fit và OR-Tools trên nhiều bộ dữ liệu với CÙNG một ma trận cho mỗi bộ,
+"""Thực nghiệm hàng loạt: chạy First-Fit và ILS (hoặc OR-Tools) trên nhiều bộ dữ liệu với CÙNG một ma trận cho mỗi bộ,
 kiểm tra lại từng kết quả độc lập và gom các chỉ số KPI vào một bảng.
 
 Dùng chung cho trang "So sánh phương án" của ứng dụng và cho phần thực nghiệm của báo cáo.
@@ -15,13 +15,14 @@ from . import matrix as mxmod
 from . import validation as valmod
 from .baseline import solve_first_fit
 from .evaluate import kpis, verify
+from .ils import solve_plan
 from .models import load_dataset
 from .solver import ortools_available, recommended_time_limit, solve_ortools
 
 COLUMNS = {
     "bo_du_lieu": "Bộ dữ liệu", "phuong_phap": "Phương pháp", "so_don": "Số đơn", "kmin": "K_min",
     "so_xe": "Số xe", "tong_km": "Quãng đường (km)", "tong_chi_phi": "Tổng chi phí (VND)",
-    "ty_le_phuc_vu": "Tỷ lệ phục vụ (%)", "ty_le_dung_han": "Đúng hạn (%)", "don_tre": "Đơn trễ",
+    "ty_le_phuc_vu": "Tỉ lệ phục vụ (%)", "ty_le_dung_han": "Đúng hạn (%)", "don_tre": "Đơn trễ",
     "don_chua_phuc_vu": "Chưa phục vụ", "su_dung_tai_trong": "Sử dụng tải (%)",
     "su_dung_the_tich": "Sử dụng thể tích (%)", "kiem_tra": "Tự kiểm tra", "thoi_gian_giai_s": "Thời gian giải (s)",
     "nguon_ma_tran": "Nguồn ma trận", "he_so_duong_vong": "Hệ số đường vòng", "toc_do_tb_kmh": "Tốc độ TB (km/h)",
@@ -69,7 +70,7 @@ def road_stats(ds, mx: mxmod.Matrix) -> dict:
 
 
 def run_benchmark(datasets: Iterable[Tuple[str, Path]], time_limit_s: Optional[int] = 10,
-                  methods: Tuple[str, ...] = ("ff", "or"),
+                  methods: Tuple[str, ...] = ("ff", "ils"),
                   log: Optional[Callable[[str], None]] = None, road: str = "saved") -> pd.DataFrame:
     """Mỗi bộ dùng quãng đường thực đã lưu trong thư mục dữ liệu (lấy từ OSRM nếu chưa có).
     `road="osrm"`: lấy lại từ OSRM cho mọi bộ (cần Internet) và ghi đè bản đã lưu.
@@ -98,8 +99,10 @@ def run_benchmark(datasets: Iterable[Tuple[str, Path]], time_limit_s: Optional[i
         sols = []
         if "ff" in methods:
             sols.append(solve_first_fit(ds, mx))
+        tl = time_limit_s if time_limit_s else recommended_time_limit(len(ds.orders))
+        if "ils" in methods:
+            sols.append(solve_plan(ds, mx, time_limit_s=tl))
         if "or" in methods and ortools_available():
-            tl = time_limit_s if time_limit_s else recommended_time_limit(len(ds.orders))
             sols.append(solve_ortools(ds, mx, time_limit_s=tl))
         for s in sols:
             k = kpis(ds, s)

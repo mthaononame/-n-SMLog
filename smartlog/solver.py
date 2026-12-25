@@ -19,7 +19,7 @@ import time
 from typing import Callable, Optional
 
 from .matrix import Matrix
-from .models import Dataset
+from .models import Dataset, fmt_num
 from .solution import FEASIBLE, INVALID_INPUT, NO_SOLUTION, Solution, diagnose, schedule_route
 
 _log = logging.getLogger(__name__)
@@ -49,9 +49,9 @@ def ortools_available() -> bool:
         return False
 
 
-# Căn cứ thực nghiệm (báo cáo, Mục VI.6.3, VI.7 và Phụ lục C): với bộ nhỏ, kết quả ở 10, 15 và 30 giây trùng nhau; từ 25 đơn,
-# 10 giây có thể chưa đủ (S05 giao 21/26 đơn ở 5 giây, 22/26 ở 30 giây); từ 100 đơn, 120 giây giảm thêm 2-5% chi phí
-# và 1-2 xe so với 30 giây. Vì vậy mặc định tự chọn theo cỡ dữ liệu.
+# Căn cứ thực nghiệm với ILS (báo cáo, Mục VII.6.3, VII.7 và Phụ lục C): bộ dưới 30 đơn cho cùng kết quả ở 15, 30 và 60
+# giây; từ 100 đơn, 120 giây giảm thêm 1,0-2,2% chi phí và bớt tối đa 1 xe so với 30 giây. Vì vậy mặc định tự chọn
+# theo cỡ dữ liệu.
 AUTO_TL_STEPS = ((100, 120), (25, 30), (0, 10))   # (từ số đơn, giây)
 
 
@@ -187,6 +187,6 @@ def solve_ortools(ds: Dataset, mx: Matrix, time_limit_s: int = 10,
             served.update(seq)
             routes.append(schedule_route(ds, mx, v, seq))
     unassigned = [(o.id, diagnose(ds, mx, o)) for o in ds.orders if o.id not in served]
-    say(f"OR-Tools: xong sau {time.perf_counter() - t0:.1f} giây; giá trị mục tiêu {sol.ObjectiveValue():,}")
+    say(f"OR-Tools: xong sau {fmt_num(time.perf_counter() - t0, 1)} giây; giá trị mục tiêu {fmt_num(sol.ObjectiveValue(), 0)}")
     return Solution("OR-Tools", FEASIBLE, routes, unassigned, time.perf_counter() - t0, mx.source, notes,
                     objective=float(sol.ObjectiveValue()))

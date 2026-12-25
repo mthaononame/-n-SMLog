@@ -15,6 +15,7 @@ from typing import List, Optional, Sequence, Tuple
 from urllib.parse import quote
 
 from .config import OSRM_URL
+from .models import fmt_num
 
 LatLng = Tuple[float, float]
 
@@ -222,7 +223,7 @@ def fetch_all(ds, sol, provider: str, api_key: str = "", osrm_url: str = OSRM_UR
             g = RouteGeo(r.vehicle, provider, [], [], f"Lỗi kết nối: {exc}")
         out[r.vehicle] = g
         if log:
-            log(f"{r.vehicle}: " + (g.error or f"{g.km:.1f} km, {len(g.coords)} điểm hình dạng"))
+            log(f"{r.vehicle}: " + (g.error or f"{fmt_num(g.km, 1)} km, {len(g.coords)} điểm hình dạng"))
     return out
 
 

@@ -38,6 +38,21 @@ def mix(a: str, b: str, t: float) -> QColor:
                   int(ca.blue() + (cb.blue() - ca.blue()) * t), int(ca.alpha() + (cb.alpha() - ca.alpha()) * t))
 
 
+_running: Dict[int, QVariantAnimation] = {}
+
+
+def _hold(a: QVariantAnimation):
+    """Giữ tham chiếu Python tới hiệu ứng cho tới khi nó chạy xong hoặc bị Qt xóa. Thiếu bước này, khi widget đang chờ
+    xóa (deleteLater), bộ dọn rác của Python có thể dọn hàm nhận giá trị trong lúc hiệu ứng còn chạy và ứng dụng sập."""
+    key = id(a)
+    _running[key] = a
+
+    def drop(*_):
+        _running.pop(key, None)
+    a.finished.connect(drop)
+    a.destroyed.connect(drop)
+
+
 def anim(owner, start, end, ms, on_value, curve=EASE, on_done=None) -> QVariantAnimation:
     a = QVariantAnimation(owner)
     a.setStartValue(float(start))
@@ -47,6 +62,7 @@ def anim(owner, start, end, ms, on_value, curve=EASE, on_done=None) -> QVariantA
     a.valueChanged.connect(on_value)
     if on_done:
         a.finished.connect(on_done)
+    _hold(a)
     a.start(QVariantAnimation.DeleteWhenStopped)
     return a
 
@@ -85,8 +101,9 @@ def fade_widget(w: QWidget, start: float = 0.0, ms: int = 170, attr: str = "_fad
     a.setEasingCurve(EASE)
     a.valueChanged.connect(_safe_opacity(eff))
     a.finished.connect(done)
+    _hold(a)
     setattr(w, attr, a)
-    a.start()
+    a.start(QVariantAnimation.DeleteWhenStopped)
 
 
 def fade_in(w: QWidget, ms: int = 170):
@@ -643,11 +660,44 @@ def draw_node(p: QPainter, c: QPointF, r: float, state: str, label: str = ""):
         p.drawLine(QPointF(c.x() + s * 0.8, c.y() - s * 0.8), QPointF(c.x() - s * 0.8, c.y() + s * 0.8))
 
 
+class ElideLabel(QLabel):
+    """Nhãn một dòng: thiếu chỗ thì rút gọn bằng dấu ba chấm, rê chuột để xem đủ chữ."""
+
+    def __init__(self, text: str = "", parent=None):
+        super().__init__(parent)
+        self._full = ""
+        self.setText(text)
+
+    def setText(self, text: str):
+        self._full = text
+        self._fit()
+        self.updateGeometry()
+
+    def _fit(self):
+        shown = QFontMetrics(self.font()).elidedText(self._full, Qt.ElideRight, max(0, self.width()))
+        if shown != self.text():
+            super().setText(shown)
+        self.setToolTip(self._full if shown != self._full else "")
+
+    def sizeHint(self):
+        return QSize(QFontMetrics(self.font()).horizontalAdvance(self._full) + 2, super().sizeHint().height())
+
+    def minimumSizeHint(self):
+        return QSize(0, super().minimumSizeHint().height())
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._fit()
+
+
 class RouteStepper(QWidget):
-    """Thanh tiến trình các bước, vẽ như một tuyến có điểm dừng. Bấm vào điểm dừng để mở trang tương ứng."""
+    """Thanh tiến trình các bước, vẽ như một tuyến có điểm dừng. Bấm vào điểm dừng để mở trang tương ứng.
+
+    Cửa sổ hẹp thì đoạn nối ngắn lại; hẹp nữa thì chỉ bước đang tới có chữ, tên các bước khác hiện khi rê chuột."""
     clicked = pyqtSignal(str)
     R = 8.5
     GAP = 30
+    GAP_MIN = 18
 
     def __init__(self, stops: Sequence[Tuple[str, str]], parent=None):
         super().__init__(parent)
@@ -659,21 +709,42 @@ class RouteStepper(QWidget):
         self._hover = -1
         self.setFont(qfont(9, 500))
         self.setMouseTracking(True)
-        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
 
-    def _layout(self):
+    def _text_widths(self):
         fm = QFontMetrics(self.font())
+        return [fm.horizontalAdvance(label) for _k, label in self.stops]
+
+    def _place(self, widths, gap):
+        """Vị trí từng bước: (tâm nút, chỗ bắt đầu chữ, độ rộng chữ); độ rộng 0 là bước không ghi chữ."""
         out, x = [], self.R + 2
-        for _k, label in self.stops:
-            tw = fm.horizontalAdvance(label)
-            out.append((x, x + self.R + 7, tw))
-            x = x + self.R + 7 + tw + self.GAP + self.R
+        for tw in widths:
+            tx = x + self.R + (7 if tw else -2)
+            out.append((x, tx, tw))
+            x = tx + tw + gap + self.R
         return out
 
+    @staticmethod
+    def _span(place) -> int:
+        return int(math.ceil(place[-1][1] + place[-1][2] + 4))
+
+    def _layout(self):
+        widths = self._text_widths()
+        full = self._place(widths, self.GAP)
+        over = self._span(full) - self.width()
+        if over <= 0:
+            return full
+        gap = self.GAP - over / (len(widths) - 1)
+        if gap >= self.GAP_MIN:
+            return self._place(widths, gap)
+        now = next((i for i, (k, _) in enumerate(self.stops) if self.states[k] not in ("ok", "warn")), len(widths) - 1)
+        return self._place([tw if i == now else 0 for i, tw in enumerate(widths)], self.GAP)
+
     def sizeHint(self):
-        lay = self._layout()
-        cx, tx, tw = lay[-1]
-        return QSize(int(tx + tw + 4), 36)
+        return QSize(self._span(self._place(self._text_widths(), self.GAP)), 36)
+
+    def minimumSizeHint(self):
+        return QSize(self._span(self._place([0] * (len(self.stops) - 1) + [max(self._text_widths())], self.GAP)), 36)
 
     def set_state(self, key: str, state: str, tip: str = ""):
         self.states[key] = state
@@ -704,8 +775,12 @@ class RouteStepper(QWidget):
     def event(self, e):
         if e.type() == QEvent.ToolTip:
             i = self._hit(e.pos())
-            if i >= 0 and self.tips.get(self.stops[i][0]):
-                QToolTip.showText(e.globalPos(), self.tips[self.stops[i][0]], self)
+            key, label = self.stops[i] if i >= 0 else ("", "")
+            tip = self.tips.get(key, "")
+            if i >= 0 and not self._layout()[i][2]:         # bước đang không ghi chữ: báo tên bước
+                tip = f"{label}: {tip}" if tip else label
+            if tip:
+                QToolTip.showText(e.globalPos(), tip, self)
             else:
                 QToolTip.hideText()
             return True
@@ -745,6 +820,8 @@ class RouteStepper(QWidget):
         for i, ((k, label), (cx, tx, tw)) in enumerate(zip(self.stops, lay)):
             st = self.states.get(k, "todo")
             draw_node(p, QPointF(cx, cy), self.R, st, str(i + 1))
+            if not tw:
+                continue
             p.setFont(self.font())
             p.setPen(QColor(C["ink"] if (st != "todo" or i == self._hover) else C["ink2"]))
             p.drawText(QRectF(tx, 0, tw + 2, self.height()), Qt.AlignVCenter | Qt.AlignLeft, label)
@@ -1031,11 +1108,13 @@ class Meter(QWidget):
             self._shown = True
             t = QTimer(self)              # thuộc về thanh này nên bị hủy theo khi lập lại kế hoạch
             t.setSingleShot(True)
-            t.timeout.connect(lambda: anim(
-                self, 0.0, min(100.0, self.pct), 750, lambda v: (setattr(self, "_v", v), self.update()),
-                QEasingCurve.OutQuart))
+            t.timeout.connect(self._grow)
             t.start(self._delay)
         super().showEvent(e)
+
+    def _grow(self):
+        anim(self, 0.0, min(100.0, self.pct), 750, lambda v: (setattr(self, "_v", v), self.update()),
+             QEasingCurve.OutQuart)
 
     def paintEvent(self, _):
         p = QPainter(self)

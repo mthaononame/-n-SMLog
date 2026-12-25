@@ -1,6 +1,7 @@
-# Smart Logistics App - thư viện cần cài (Python 3.10 - 3.13, Windows 64-bit)
+# Smart Logistics App - thư viện cần cài (Python 3.10 - 3.14, Windows 64-bit)
 PyQt5>=5.15.9,<5.15.12
 PyQtWebEngine>=5.15.6,<5.15.8
+pyvrp>=0.14,<0.15; python_version >= "3.11"
 ortools>=9.10,<10
 numpy>=1.24,<3
 pandas>=2.0,<4

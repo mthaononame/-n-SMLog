@@ -2,7 +2,7 @@
 """Chạy bộ kiểm thử mở rộng (data/kiem_thu, sinh bởi smartlog.testgen) và tự đối chiếu với kết quả mong đợi.
 
 Với mỗi kịch bản: kiểm tra dữ liệu, đọc dữ liệu (không được làm sập chương trình), và nếu dữ liệu hợp lệ thì lập kế hoạch
-bằng First-Fit và OR-Tools, kiểm tra lại độc lập từng kết quả rồi so với kết quả mong đợi khai báo trong testgen.
+bằng First-Fit và ILS, kiểm tra lại độc lập từng kết quả rồi so với kết quả mong đợi khai báo trong testgen.
 """
 from __future__ import annotations
 
@@ -18,7 +18,8 @@ from . import validation as valmod
 from .baseline import solve_first_fit
 from .evaluate import kpis, verify
 from .models import DataLoadError, load_dataset
-from .solver import ortools_available, recommended_time_limit, solve_ortools
+from .ils import ils_available, solve_plan
+from .solver import ortools_available, recommended_time_limit
 from .testgen import Spec, generate, specs
 
 # lỗi ở mức cả tệp, không có số dòng cụ thể
@@ -78,12 +79,12 @@ def run_one(spec: Spec, folder: Path, log: Optional[Callable[[str], None]] = Non
         ff_bad = sorted({c.code for c in verify(ds, ff) if not c.ok})
         row.update(ff_xe=kf["so_xe"], ff_km=round(kf["tong_km"], 2), ff_chi_phi=round(kf["tong_chi_phi"]),
                    ff_giao=kf["don_da_giao"], ff_tre=kf["don_tre"], ff_kiem_tra="Đạt" if not ff_bad else " ".join(ff_bad))
-        if ortools_available():
+        if ils_available() or ortools_available():
             tl = spec.time_limit_s or recommended_time_limit(n)
             if log:
-                log(f"{spec.id}: {n} đơn, {len(ds.vehicles)} xe, OR-Tools {tl} giây...")
+                log(f"{spec.id}: {n} đơn, {len(ds.vehicles)} xe, bộ giải {tl} giây...")
             t0 = time.perf_counter()
-            sol = solve_ortools(ds, mx, time_limit_s=tl)
+            sol = solve_plan(ds, mx, time_limit_s=tl)
             el = time.perf_counter() - t0
             k = kpis(ds, sol)
             bad = [c for c in verify(ds, sol) if not c.ok]
@@ -94,8 +95,8 @@ def run_one(spec: Spec, folder: Path, log: Optional[Callable[[str], None]] = Non
                        or_kiem_tra="Đạt" if not bad else " ".join(sorted({c.code for c in bad})),
                        or_ty_le_phuc_vu=round(100 * k["don_da_giao"] / n, 1) if n else 0.0,
                        chi_phi_moi_don=round(k["tong_chi_phi"] / k["don_da_giao"]) if k["don_da_giao"] else None)
-            checks.append((not bad, "kết quả OR-Tools đạt mọi điều kiện khi kiểm tra lại độc lập"))
-            checks.append((k["don_tre"] == 0, "OR-Tools không giao trễ đơn nào"))
+            checks.append((not bad, "kết quả bộ giải đạt mọi điều kiện khi kiểm tra lại độc lập"))
+            checks.append((k["don_tre"] == 0, "bộ giải không giao trễ đơn nào"))
             checks.append((el <= tl * 1.5 + 15, f"thời gian tính trong giới hạn ({el:.0f}/{tl} giây)"))
             if spec.expect_all_served is True:
                 checks.append((not un, "giao đủ mọi đơn"))
@@ -112,7 +113,7 @@ def run_one(spec: Spec, folder: Path, log: Optional[Callable[[str], None]] = Non
             if spec.expect_min_served_rate is not None and n:
                 rate = k["don_da_giao"] / n
                 checks.append((rate >= spec.expect_min_served_rate,
-                               f"tỷ lệ phục vụ {100 * rate:.1f}% ≥ {100 * spec.expect_min_served_rate:.0f}%"))
+                               f"tỉ lệ phục vụ {100 * rate:.1f}% ≥ {100 * spec.expect_min_served_rate:.0f}%"))
     failed = [d for ok, d in checks if not ok]
     row["so_kiem_tra"] = len(checks)
     row["ket_qua"] = "ĐẠT" if not failed else "KHÔNG ĐẠT"

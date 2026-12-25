@@ -100,7 +100,7 @@
           }
         },
         "linux": {
-          "command": ".venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v"
+          "command": ".venv/bin/python -m pytest"
         },
         "dependsOn": "Chuẩn bị môi trường (.venv)",
         "problemMatcher": [],

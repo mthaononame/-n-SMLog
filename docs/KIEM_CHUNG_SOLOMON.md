@@ -3,24 +3,46 @@
 ## Mục đích
 
 Dữ liệu của đồ án (10–300 đơn ở TP.HCM) không có lời giải tối ưu đã biết để so sánh. Vì vậy nhóm chạy chính bộ giải
-của ứng dụng (`solver.solve_ortools`, cùng mô hình, cùng cấu hình) trên bộ chuẩn Solomon (1987). Đây là bộ dữ liệu
-được dùng nhiều nhất để so sánh các thuật toán định tuyến có khung giờ, và có bảng kết quả tốt nhất đã công bố
-(best known solution, BKS) do SINTEF tổng hợp.
+của ứng dụng (`ils.solve_plan`, cùng mô hình) trên bộ chuẩn Solomon (1987). Đây là bộ dữ liệu được dùng nhiều nhất để so
+sánh các thuật toán định tuyến có khung giờ, và có bảng kết quả tốt nhất đã công bố (best known solution, BKS) do SINTEF
+tổng hợp.
 
 ## Cách làm
 
-- 12 bài, hai bài đầu của mỗi nhóm C1, C2, R1, R2, RC1, RC2. Mỗi bài có 1 kho và 100 khách hàng.
-  C: khách tập trung thành cụm; R: khách rải ngẫu nhiên; RC: trộn hai kiểu. Nhóm 1: khung giờ hẹp, xe nhỏ;
-  nhóm 2: khung giờ rộng, xe lớn.
+- 56 bài, mỗi bài có 1 kho và 100 khách hàng. C: khách tập trung thành cụm; R: khách rải ngẫu nhiên; RC: trộn hai kiểu.
+  Nhóm 1: khung giờ hẹp, xe nhỏ; nhóm 2: khung giờ rộng, xe lớn.
+- 12 bài (hai bài đầu của mỗi nhóm) nằm ở phần hiệu chỉnh, dùng khi chọn thuật toán. 44 bài còn lại chỉ dùng để đánh giá.
 - Mục tiêu giống bảng SINTEF: (1) ít xe nhất, (2) tổng quãng đường ngắn nhất. Trong mô hình của ứng dụng, điều
   này tương ứng với chi phí cố định mỗi xe F rất lớn so với chi phí quãng đường.
 - Khoảng cách Euclid, thời gian di chuyển bằng khoảng cách. Thời gian được làm tròn LÊN khi đưa vào bộ giải, nên mọi
   phương án tìm được đều khả thi với thời gian thực.
 - Sau khi giải, quãng đường và tính khả thi (tải trọng, khung giờ, giờ về kho, đủ khách) được tính lại bằng số
   thực, độc lập với bộ giải (`solomon.check`).
-- 60 giây mỗi bài, máy 2 nhân. Lệnh: `python tools/chay_solomon.py --time 60`.
+- 60 giây mỗi bài, máy 2 nhân.
 
-## Kết quả
+## Kết quả trên 44 bài đánh giá
+
+| Nhóm | Số bài | ILS: bài bằng số xe BKS | ILS: quãng đường dài hơn | OR-Tools: bài bằng số xe BKS | OR-Tools: quãng đường dài hơn |
+|---|---|---|---|---|---|
+| C1 | 7 | 7 | 0,00% | 7 | 2,66% |
+| C2 | 6 | 6 | 0,00% | 6 | 0,86% |
+| R1 | 10 | 9 | 0,99% | 0 | – |
+| R2 | 9 | 9 | 1,03% | 5 | 6,67% |
+| RC1 | 6 | 4 | 0,01% | 0 | – |
+| RC2 | 6 | 6 | 0,43% | 6 | 6,65% |
+| **Tổng** | **44** | **41** | **0,51%** | **24** | **4,04%** |
+
+OR-Tools chạy SAVINGS + Guided Local Search. Phần trăm quãng đường chỉ tính trên các bài đạt đúng số xe BKS, vì thêm xe thì
+quãng đường ngắn hơn và không so trực tiếp được. Số liệu từng bài: `data/benchmark/solomon/ket_qua_44_bai.csv`.
+
+- Cả 44 bài đều khả thi khi kiểm tra lại bằng số thực.
+- ILS đạt đúng số xe BKS ở 41 bài. Ba bài còn lại (R103, RC105, RC106) thừa một xe.
+- Trên đúng 24 bài mà cả hai cùng đạt, quãng đường của ILS dài hơn BKS trung bình 0,2%, của OR-Tools là 4,0%.
+
+## 12 bài đi kèm trong kho mã
+
+Chạy lại bằng `python tools/chay_solomon.py --time 60` (khoảng 12 phút), kết quả ghi vào
+`data/benchmark/solomon/ket_qua_solomon.csv`:
 
 | Bài | Số xe | BKS số xe | Quãng đường | BKS quãng đường | Chênh quãng đường |
 |---|---|---|---|---|---|
@@ -28,29 +50,23 @@ của ứng dụng (`solver.solve_ortools`, cùng mô hình, cùng cấu hình) 
 | C102 | 10 | 10 | 828,94 | 828,94 | 0,00% |
 | C201 | 3 | 3 | 591,56 | 591,56 | 0,00% |
 | C202 | 3 | 3 | 591,56 | 591,56 | 0,00% |
-| R101 | 19 | 19 | 1653,53 | 1650,80 | +0,17% |
-| R102 | 18 | 17 | 1479,67 | 1486,12 | (thêm 1 xe) |
-| R201 | 4 | 4 | 1254,57 | 1252,37 | +0,18% |
-| R202 | 4 | 3 | 1115,26 | 1191,70 | (thêm 1 xe) |
-| RC101 | 16 | 14 | 1669,37 | 1696,95 | (thêm 2 xe) |
-| RC102 | 15 | 12 | 1509,89 | 1554,75 | (thêm 3 xe) |
-| RC201 | 4 | 4 | 1443,75 | 1406,94 | +2,62% |
-| RC202 | 4 | 3 | 1209,76 | 1365,65 | (thêm 1 xe) |
+| R101 | 19 | 19 | 1650,80 | 1650,80 | 0,00% |
+| R102 | 17 | 17 | 1486,12 | 1486,12 | 0,00% |
+| R201 | 4 | 4 | 1252,37 | 1252,37 | 0,00% |
+| R202 | 3 | 3 | 1191,70 | 1191,70 | 0,00% |
+| RC101 | 14 | 14 | 1696,95 | 1696,95 | 0,00% |
+| RC102 | 13 | 12 | 1477,54 | 1554,75 | (thêm 1 xe) |
+| RC201 | 4 | 4 | 1413,52 | 1406,94 | +0,47% |
+| RC202 | 3 | 3 | 1367,00 | 1365,65 | +0,10% |
 
-Số liệu đầy đủ: `data/benchmark/solomon/ket_qua_solomon.csv`.
+12/12 bài khả thi, 11 bài đúng số xe BKS. Bộ giải dừng theo thời gian nên máy khác có thể cho kết quả lệch nhẹ.
 
 ## Nhận xét
 
-- 12/12 bài khả thi khi kiểm tra lại bằng số thực.
-- 7/12 bài dùng đúng số xe của BKS. Ở 7 bài này, quãng đường chênh trung bình 0,42%. Bốn bài nhóm C trùng
-  đúng BKS.
-- 5 bài còn lại dùng thêm 1–3 xe (chủ yếu nhóm RC1, khung giờ hẹp). Quãng đường ở các bài này ngắn hơn BKS vì có
-  thêm xe, nên không so sánh trực tiếp được.
-- Như vậy bộ giải cho quãng đường rất sát kết quả tốt nhất thế giới. Điểm yếu là giảm số xe khi khung giờ hẹp:
-  Guided Local Search của OR-Tools chỉ cải thiện chi phí cung đường, không có bước chuyên ép bớt xe như các thuật
-  toán chuyên biệt (ví dụ HGS của Vidal) đạt BKS với nhiều thời gian chạy hơn.
-- Với dữ liệu của đồ án, số xe tìm được bằng cận dưới K_min ở bộ gốc (2 xe), nên điểm yếu này chưa ảnh hưởng tới
-  kết quả trong báo cáo.
+- Điểm yếu còn lại là giảm nốt một xe ở vài bài khung giờ hẹp (nhóm R1, RC1).
+- ILS là phương pháp gần đúng: bằng BKS ở nhiều bài không có nghĩa là chứng minh được tối ưu.
+- Phiên bản 1.1.0 dùng OR-Tools chỉ đúng số xe ở 7/12 bài trên; đây là một lý do nhóm đổi bộ giải
+  (xem [SO_SANH_THUAT_TOAN.md](SO_SANH_THUAT_TOAN.md)).
 
 ## Nguồn
 

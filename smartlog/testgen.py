@@ -283,7 +283,7 @@ def specs() -> List[Spec]:
                          for k in ["K01", "K02", "K03", "K04"]}, 15),
                   expect_min_served_rate=0.95))
     S.append(Spec("Q06", "Quy mô", "300 đơn, 4 kho, 36 xe", "Thử giới hạn: số đơn gấp 10 lần bộ thực nghiệm lớn nhất.",
-                  "Có phương án hợp lệ; ghi nhận thời gian tính và tỷ lệ phục vụ.",
+                  "Có phương án hợp lệ; ghi nhận thời gian tính và tỉ lệ phục vụ.",
                   scale(300, ["K01", "K02", "K03", "K04"],
                         {k: ["2t5"] * 7 + ["1t25", "5t"] for k in ["K01", "K02", "K03", "K04"]}, 16),
                   expect_min_served_rate=0.90))

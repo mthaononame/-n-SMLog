@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Kiểm thử tự động phần lõi. Chạy: python -m unittest discover -s tests -v"""
+"""Kiểm thử tự động phần lõi. Chạy: python -m pytest tests/test_core.py"""
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -61,12 +63,18 @@ class TestData(unittest.TestCase):
         m = matrix.saved_road_matrix(ds)
         self.assertAlmostEqual(m.km("K01", "D02"), 4.623, places=3)   # ví dụ trong báo cáo
 
-    def test_estimate_file_is_not_used(self):
-        """Tệp ma trận ước lượng (đường chim bay) trong thư mục dữ liệu bị bỏ qua, không được dùng lập kế hoạch."""
+    def test_unusable_saved_matrix_is_ignored(self):
+        """Ma trận trong thư mục dữ liệu bị bỏ qua khi tọa độ đã đổi từ lúc lấy, hoặc khi là ước lượng đường chim bay."""
         import shutil
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "goc"
             shutil.copytree(DATA / "du_lieu_goc", folder)
+            ds = load_dataset(folder)
+            self.assertIsNotNone(matrix.saved_road_matrix(ds))
+            self.assertEqual(matrix.moved_note(ds), "")
+            ds.order_map["D03"].lat += 0.05       # người dùng sửa địa chỉ giao trong orders.csv rồi Tải lại
+            self.assertIsNone(matrix.saved_road_matrix(ds))
+            self.assertIn("D03", matrix.moved_note(ds))
             ds = load_dataset(folder)
             matrix.build_estimate(ds).save(folder, ds)
             self.assertIsNone(matrix.saved_road_matrix(ds))
@@ -109,7 +117,7 @@ class TestOrTools(unittest.TestCase):
         self.assertEqual(k["don_da_giao"], 10)
         self.assertEqual(k["so_xe"], 2)
         self.assertEqual(k["ty_le_dung_han"], 100.0)
-        self.assertAlmostEqual(k["tong_km"], 82.15, delta=0.6)   # Bảng 6.8, quãng đường thực OSRM
+        self.assertAlmostEqual(k["tong_km"], 82.15, delta=0.6)   # Bảng 7.8, quãng đường thực OSRM
 
     def test_all_scenarios_feasible_and_checked(self):
         for name, f in SCEN.items():
@@ -158,6 +166,11 @@ class TestExport(unittest.TestCase):
                 self.assertTrue(Path(p).is_file())
             out = run_tv5_checker(ds, s, tmp)
             self.assertIn("KET LUAN: DAT", out)
+            # trang Thong_tin ghi đúng mức chừa thời gian mà kế hoạch đã dùng
+            for factor, text in ((1.0, "thông thoáng"), (1.5, "nhân 1,5")):
+                files = export_all(ds, [s], tmp, matrix=mx, time_factor=factor)
+                info = pd.read_excel(files["Excel"], sheet_name="Thong_tin").set_index("Mục")["Giá trị"]
+                self.assertIn(text, info["Thời gian chạy xe"])
 
 
 class TestBenchmarkAndSheet(unittest.TestCase):
@@ -166,8 +179,8 @@ class TestBenchmarkAndSheet(unittest.TestCase):
         from smartlog.benchmark import run_benchmark
         from smartlog.delivery_sheet import build_sheets_html
         df = run_benchmark([("goc", DATA / "du_lieu_goc"), ("S04", SCEN["S04"])], time_limit_s=TL)
-        orr = df[df["phuong_phap"] == "OR-Tools"].set_index("bo_du_lieu")
-        ff = df[df["phuong_phap"] != "OR-Tools"].set_index("bo_du_lieu")
+        orr = df[~df["phuong_phap"].str.startswith("First-Fit")].set_index("bo_du_lieu")
+        ff = df[df["phuong_phap"].str.startswith("First-Fit")].set_index("bo_du_lieu")
         self.assertTrue((orr["kiem_tra"] == "Đạt").all())
         self.assertTrue((orr["tong_km"] <= ff["tong_km"] + 1e-6).all())
         ds, mx = ds_mx(DATA / "du_lieu_goc")
@@ -205,7 +218,7 @@ class TestBenchmarkAndSheet(unittest.TestCase):
             self.assertEqual(len(df), 2)
             self.assertTrue((df["he_so_duong_vong"].round(2) == 1.4).all())
             self.assertTrue((df["toc_do_tb_kmh"].round(0) == 30).all())
-            self.assertTrue((df[df["phuong_phap"] == "OR-Tools"]["kiem_tra"] == "Đạt").all())
+            self.assertTrue((df[~df["phuong_phap"].str.startswith("First-Fit")]["kiem_tra"] == "Đạt").all())
 
 
 class TestExtendedScenarios(unittest.TestCase):

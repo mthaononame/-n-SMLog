@@ -17,6 +17,7 @@ from smartlog.baseline import solve_first_fit  # noqa: E402
 from smartlog.models import load_dataset  # noqa: E402
 from smartlog.solution import diagnose  # noqa: E402
 from smartlog.solver import solve_ortools  # noqa: E402
+from smartlog.validation import readable  # noqa: E402
 
 SOURCES = [ROOT / "smartlog" / "vendor" / "validate_data.py", ROOT / "smartlog" / "validation.py"]
 CODES = sorted({c for p in SOURCES for c in re.findall(r"""["']([EWI]_[A-Z0-9_]+)["']""",
@@ -59,6 +60,11 @@ def test_column_advice_and_unknown_code():
     assert issue_advice("E_MA_LA") == DEFAULT_ISSUE
     assert issue_advice("I_MA_LA") == "Không cần sửa."
     assert reason_advice("Lý do lạ") == DEFAULT_REASON
+    # nội dung lỗi trên màn hình: số kiểu Việt Nam, còn giá trị người dùng nhập trong tệp thì giữ nguyên
+    assert readable("Đơn D26 nặng 2900.0 kg > tải trọng lớn nhất của xe có thể phục vụ (2500 kg) -> không xe nào chở được") \
+        == "Đơn D26 nặng 2.900 kg, vượt tải trọng lớn nhất của xe có thể phục vụ (2.500 kg), không xe nào chở được"
+    assert readable("có tổng 90.72 m3 > tổng thể tích 60 m3") == "có tổng 90,72 m³, vượt tổng thể tích 60 m³"
+    assert readable("Đơn D003: khoi_luong_kg = -120.0 phải > 0") == "Đơn D003: khoi_luong_kg = -120.0 phải > 0"
 
 
 def test_first_fit_s05(s05):

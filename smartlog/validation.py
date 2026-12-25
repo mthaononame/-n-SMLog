@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List
@@ -51,6 +52,19 @@ def validate_folder(folder, scenario: str = "") -> List[Issue]:
     order = {"ERROR": 0, "WARNING": 1, "INFO": 2}
     out.sort(key=lambda x: order.get(x.level, 3))
     return out
+
+
+_QUANTITY = re.compile(r"(?<![\w.,])(\d+(?:\.\d+)?) (kg|m3|km/h)\b")
+
+
+def readable(message: str) -> str:
+    """Thông báo của TV1 viết lại cho dễ đọc trên màn hình: số kiểu Việt Nam, m³, dấu > và -> thành chữ.
+    Tệp báo cáo lưu ra (save_report) giữ nguyên văn."""
+    def quantity(m):
+        num = f"{float(m.group(1)):,.10g}".translate(str.maketrans(",.", ".,"))
+        return f"{num} {m.group(2).replace('m3', 'm³')}"
+    text = _QUANTITY.sub(quantity, message).replace(" -> ", ", ")
+    return re.sub(r" > (?=tải trọng|thể tích|tổng )", ", vượt ", text)
 
 
 def counts(issues: List[Issue]) -> dict:
