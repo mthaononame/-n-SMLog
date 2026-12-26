@@ -4,6 +4,11 @@ Ghi theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số p
 [Semantic Versioning](https://semver.org/lang/vi/).
 
 ## [Chưa phát hành]
+### Kiểm thử và đóng gói Windows
+- Khôi phục 10 bài kiểm thử ILS và cơ chế dự phòng, nâng tổng số lên 121 bài.
+- Thêm PyVRP vào bản đóng gói. Khi dùng môi trường ảo từ Conda, bổ sung các DLL còn thiếu trong thư mục chạy độc lập.
+- Chuẩn hóa ký tự xuống dòng của tệp .bat để bản sao mới từ Git có trạng thái sạch.
+
 ### Đánh giá hiệu suất
 - Bổ sung tỷ lệ đúng hạn trên toàn bộ nhu cầu, ưu tiên kế hoạch đạt kiểm tra và phân biệt chi phí với mức phục vụ.
 - Thêm công cụ đánh giá ngoại tuyến, dữ liệu 54 lượt lập tuyến, 45 kịch bản và 12 bài Solomon.

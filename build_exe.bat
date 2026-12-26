@@ -15,6 +15,8 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
+"%VPY%" tools\complete_windows_bundle.py
+if errorlevel 1 exit /b 1
 xcopy /e /i /y data "dist\SmartLogisticsApp\data" >nul
 xcopy /e /i /y assets "dist\SmartLogisticsApp\assets" >nul
 xcopy /e /i /y docs "dist\SmartLogisticsApp\docs" >nul
