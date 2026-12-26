@@ -89,7 +89,7 @@ def run_one(spec: Spec, folder: Path, log: Optional[Callable[[str], None]] = Non
             k = kpis(ds, sol)
             bad = [c for c in verify(ds, sol) if not c.ok]
             un = dict(sol.unassigned)
-            row.update(or_gioi_han_s=tl, or_giay=round(el, 1), or_xe=k["so_xe"], or_km=round(k["tong_km"], 2),
+            row.update(bo_giai=sol.method, or_gioi_han_s=tl, or_giay=round(el, 1), or_xe=k["so_xe"], or_km=round(k["tong_km"], 2),
                        or_chi_phi=round(k["tong_chi_phi"]), or_giao=k["don_da_giao"], or_tre=k["don_tre"],
                        or_chua_giao=" ".join(sorted(un)), or_ve_kho_muon_nhat=k.get("gio_ve_muon_nhat", ""),
                        or_kiem_tra="Đạt" if not bad else " ".join(sorted({c.code for c in bad})),

@@ -192,7 +192,7 @@ Người phát triển:
 ```bash
 pip install -r requirements-dev.txt
 ruff check smartlog tests tools main.py         # kiểm tra mã
-python -m pytest --cov                          # 111 kiểm thử + độ phủ
+python -m pytest --cov                          # 121 kiểm thử và đo độ phủ
 python tools/chay_solomon.py --time 60          # kiểm chứng trên bộ Solomon (khoảng 12 phút)
 run_kiem_thu_mo_rong.bat                        # 45 kịch bản mở rộng (khoảng 20 phút)
 python tests/ui_kiem_thu.py                     # giao diện: mở 45 bộ dữ liệu, đổi bộ khi đang tính, sửa tệp rồi Tải lại
@@ -201,7 +201,14 @@ python tests/ui_bam_ngau_nhien.py 60            # giao diện: bấm ngẫu nhi�
 
 Kiểm thử gồm lõi nghiệp vụ, bộ giải ILS (`tests/test_ils.py`), gợi ý cách sửa, khung bản đồ và năm nhóm tình huống: bình thường,
 dữ liệu sai, biên, sự cố, tích hợp (`tests/test_debug_cases.py`).
-GitHub Actions chạy ruff và pytest trên Windows và Ubuntu mỗi lần push.
+Mười bài trong `tests/test_business.py` kiểm tra các ràng buộc liên quan đến nhiều trường và tệp xuất.
+Xem [kết quả thực nghiệm và cách chạy lại](docs/thuc_nghiem/README.md) để so sánh ba phương pháp trên cùng ma trận.
+Xem [Hướng dẫn đối soát](docs/DOI_SOAT.md) để đọc kết quả và phân biệt lỗi dữ liệu với thiếu năng lực.
+
+Khi thư mục chứa `main.py` là gốc kho GitHub, cấu hình `.github/workflows/ci.yml` chạy Ruff và pytest
+trên Windows và Ubuntu khi đẩy mã hoặc tạo yêu cầu hợp nhất. Với thẻ bắt đầu bằng `v`, sau khi cả hai
+môi trường đạt, GitHub Actions lưu gói mã nguồn và dữ liệu thử dưới dạng artifact để nhóm kiểm tra.
+Gói này cần Python. Nhóm vẫn phải thử trên máy đích trước khi phát hành bản Windows.
 
 ### Cấu hình
 
@@ -285,7 +292,7 @@ Chi tiết: [docs/SO_SANH_THUAT_TOAN.md](docs/SO_SANH_THUAT_TOAN.md), [docs/KIEM
 
 | Hạng mục | Kết quả |
 |---|---|
-| Kiểm thử tự động | 111 kiểm thử qua; độ phủ lõi 85% |
+| Kiểm thử tự động | 121 trường hợp, dùng pytest --cov để đo độ phủ của phiên bản đang chạy |
 | Trường hợp kiểm thử TC01–TC10 | Đều đạt |
 | Kiểm thử mở rộng | 45 kịch bản: quy mô 1–300 đơn, 13 tình huống biên, 18 lỗi nhập liệu, một tuần vận hành |
 | Kiểm thử giao diện | Mở 45 bộ dữ liệu, đổi bộ khi đang tính, sửa tệp rồi tải lại; bấm ngẫu nhiên hơn 2.000 lần, không gặp lỗi |

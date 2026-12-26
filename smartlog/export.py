@@ -13,7 +13,9 @@ from typing import Dict, List, Optional
 
 import pandas as pd
 
+from . import app_root
 from .evaluate import KPI_LABELS, kpis, verify, vn
+from .knowledge import RULES, analyze_unassigned, rule_for
 from .models import Dataset, fmt_hhmm
 from .solution import END_LABEL, START_LABEL, Solution
 
@@ -80,6 +82,7 @@ def kpi_df(ds: Dataset, sols: List[Solution]) -> pd.DataFrame:
 
 def verify_df(ds: Dataset, sol: Solution) -> pd.DataFrame:
     return pd.DataFrame([{"ket_qua": "ĐẠT" if c.ok else "KHÔNG ĐẠT", "ma": c.code, "noi_dung": c.message}
+                         | {"quy_tac": rule_for(c.code), "xu_ly": "" if c.ok else RULES[rule_for(c.code)][2]}
                          for c in verify(ds, sol)])
 
 
@@ -128,20 +131,33 @@ def export_all(ds: Dataset, sols: List[Solution], folder, map_html: Optional[str
     _safe(kpi_df(ds, sols)).to_csv(p, index=False, encoding="utf-8-sig")
     files["KPI"] = p
 
-    run_time = "Theo OSRM, lúc đường thông thoáng"
+    source = matrix.source_label if matrix is not None else ", ".join(dict.fromkeys(s.matrix_source for s in sols if s.matrix_source))
+    run_time = "Theo OSRM, lúc đường thông thoáng" if matrix is not None and matrix.source == "osrm" else (source or "Chưa rõ nguồn")
     if time_factor != 1.0:
-        run_time = "Theo OSRM nhân " + vn(time_factor, "{:,.1f}") + " để chừa cho đường chậm"
+        run_time += " nhân " + str(time_factor).replace(".", ",")
+    effective = matrix.scaled(time_factor) if matrix is not None and time_factor != 1.0 else matrix
+    analysis = pd.DataFrame([row for s in sols for row in analyze_unassigned(ds, s, effective)],
+                            columns=["phuong_phap", "ma_don", "xe_dung_kho_va_ca", "xe_du_kg_va_m3",
+                                     "xe_kip_chuyen_rieng", "quy_tac", "ket_luan", "ly_do", "goi_y"])
+    rules = pd.DataFrame([(code, *fields) for code, fields in RULES.items()],
+                         columns=["ma", "dieu_kien", "du_lieu", "xu_ly"])
+    dictionary = app_root() / "data" / "giai_thich_cot.csv"
     xlsx = folder / "ket_qua_smart_logistics.xlsx"
     with pd.ExcelWriter(xlsx, engine="openpyxl") as xw:
         info = pd.DataFrame([
             ["Bộ dữ liệu", ds.name], ["Thư mục", str(ds.folder)],
-            ["Nguồn ma trận", matrix.source_label if matrix is not None else ""],
+            ["Nguồn ma trận", source or "Chưa rõ nguồn"],
             ["Thời điểm xuất", datetime.now().strftime("%d/%m/%Y %H:%M")],
             ["Thời gian chạy xe", run_time],
-            ["Ghi chú", "Chi phí là giả định thử nghiệm; quãng đường theo mạng đường OSRM (© OpenStreetMap contributors)."],
+            ["Ghi chú", "Chi phí là giả định thử nghiệm. Nếu dùng OSRM, dữ liệu đường từ © OpenStreetMap contributors."],
+            ["Phân tích", "Xe được lọc lần lượt theo kho và ca, sức chứa, chuyến riêng. Ô trống là chưa xét."],
         ], columns=["Mục", "Giá trị"])
         _safe(info).to_excel(xw, sheet_name="Thong_tin", index=False)
         _safe(kpi_df(ds, sols)).to_excel(xw, sheet_name="KPI", index=False)
+        _safe(analysis).to_excel(xw, sheet_name="Phan_tich", index=False)
+        rules.to_excel(xw, sheet_name="Quy_tac", index=False)
+        if dictionary.is_file():
+            _safe(pd.read_csv(dictionary, encoding="utf-8-sig")).to_excel(xw, sheet_name="Tu_dien", index=False)
         for s in sols:
             tag = safe_name(s.method.split("(")[0])[:12]
             _safe(routes_df(ds, s)).to_excel(xw, sheet_name=f"Tuyen_{tag}"[:31], index=False)
@@ -163,7 +179,7 @@ def export_all(ds: Dataset, sols: List[Solution], folder, map_html: Optional[str
 def _autofit(xlsx: Path):
     try:
         from openpyxl import load_workbook
-        from openpyxl.styles import Font
+        from openpyxl.styles import Alignment, Font
         wb = load_workbook(xlsx)
         for ws in wb.worksheets:
             for cell in ws[1]:
@@ -171,6 +187,9 @@ def _autofit(xlsx: Path):
             for col in ws.columns:
                 width = max(len(str(c.value)) if c.value is not None else 0 for c in col)
                 ws.column_dimensions[col[0].column_letter].width = min(60, max(10, width + 2))
+                if width > 58:
+                    for cell in col:
+                        cell.alignment = Alignment(wrap_text=True, vertical="top")
             ws.freeze_panes = "A2"
         wb.save(xlsx)
     except Exception as exc:  # noqa: BLE001  (định dạng Excel chỉ để dễ đọc; lỗi không chặn việc xuất)

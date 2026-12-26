@@ -22,7 +22,8 @@ from .solver import ortools_available, recommended_time_limit, solve_ortools
 COLUMNS = {
     "bo_du_lieu": "Bộ dữ liệu", "phuong_phap": "Phương pháp", "so_don": "Số đơn", "kmin": "K_min",
     "so_xe": "Số xe", "tong_km": "Quãng đường (km)", "tong_chi_phi": "Tổng chi phí (VND)",
-    "ty_le_phuc_vu": "Tỉ lệ phục vụ (%)", "ty_le_dung_han": "Đúng hạn (%)", "don_tre": "Đơn trễ",
+    "ty_le_phuc_vu": "Tỉ lệ phục vụ (%)", "ty_le_dung_han": "Đúng hạn trên đơn đã phân (%)",
+    "ty_le_dung_han_toan_bo": "Đúng hạn trên tổng đơn (%)", "don_tre": "Đơn trễ",
     "don_chua_phuc_vu": "Chưa phục vụ", "su_dung_tai_trong": "Sử dụng tải (%)",
     "su_dung_the_tich": "Sử dụng thể tích (%)", "kiem_tra": "Tự kiểm tra", "thoi_gian_giai_s": "Thời gian giải (s)",
     "nguon_ma_tran": "Nguồn ma trận", "he_so_duong_vong": "Hệ số đường vòng", "toc_do_tb_kmh": "Tốc độ TB (km/h)",

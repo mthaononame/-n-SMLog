@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Khung bản đồ OpenStreetMap trong app: phép chiếu, lấy và lưu ô bản đồ, vẽ tuyến khi không có QtWebEngine."""
 import os
+from pathlib import Path
 import struct
 import time
 import zlib
@@ -11,7 +12,8 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PyQt5.QtWidgets")
 
-from PyQt5.QtCore import Qt  # noqa: E402
+import PyQt5  # noqa: E402
+from PyQt5.QtCore import QCoreApplication, Qt  # noqa: E402
 from PyQt5.QtGui import QColor  # noqa: E402
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 
@@ -36,6 +38,10 @@ def png(rgb=(0x88, 0xCC, 0x88), size=256):
 
 @pytest.fixture(scope="module")
 def app():
+    # Truyền đường dẫn Unicode trực tiếp cho Qt khi thư mục dự án có dấu tiếng Việt.
+    plugins = Path(PyQt5.__file__).parent / "Qt5" / "plugins"
+    if plugins.is_dir():
+        QCoreApplication.addLibraryPath(str(plugins))
     return QApplication.instance() or QApplication([])
 
 

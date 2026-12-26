@@ -6,7 +6,7 @@ Bộ Solomon gồm 56 bài, mỗi bài 1 kho và 100 khách hàng, chia sáu nh�
 solution, BKS) lấy theo bảng của SINTEF với mục tiêu phân cấp: (1) ít xe nhất, (2) tổng quãng đường ngắn nhất;
 khoảng cách Euclid tính bằng số thực, thời gian di chuyển bằng khoảng cách.
 
-Mô-đun này đưa bài Solomon vào ĐÚNG bộ giải của ứng dụng (solver.solve_ortools), không viết mô hình riêng:
+Mô-đun này đưa bài Solomon vào ĐÚNG bộ giải của ứng dụng (ils.solve_plan; solver="or" để chạy OR-Tools), không viết mô hình riêng:
 - thời gian nhân hệ số SCALE rồi làm tròn LÊN, nên mọi phương án tìm được đều khả thi với thời gian thực;
 - chi phí cố định mỗi xe rất lớn so với tổng quãng đường, để bộ giải ưu tiên giảm số xe như mục tiêu phân cấp;
 - Solomon yêu cầu BẮT ĐẦU phục vụ trước hạn (due date), còn ứng dụng yêu cầu dỡ xong trước giờ kết thúc,
@@ -166,24 +166,27 @@ def check(inst: Instance, routes: Iterable[List[str]]) -> dict:
     return {"vehicles": n_routes, "distance": round(total, 2), "feasible": not errors, "errors": errors}
 
 
-def solve_instance(path: Path, time_limit_s: int = 60, n_customers: Optional[int] = None) -> dict:
+def solve_instance(path: Path, time_limit_s: int = 60, n_customers: Optional[int] = None,
+                   solver: str = "ils") -> dict:
+    from .ils import solve_plan
     from .solver import solve_ortools
 
     inst = read_instance(path, n_customers)
     ds, mx = to_dataset(inst)
     t0 = time.perf_counter()
-    sol = solve_ortools(ds, mx, time_limit_s=time_limit_s)
+    sol = (solve_ortools if solver == "or" else solve_plan)(ds, mx, time_limit_s=time_limit_s)
     elapsed = time.perf_counter() - t0
     res = check(inst, [r.orders for r in sol.routes])
     key = Path(path).stem.lower()
     bks = BKS.get(key) if not n_customers else None
     m = re.match(r"([a-z]+)(\d)", key)
-    row = {"bai": key.upper(), "nhom": (m.group(1) + m.group(2)).upper() if m else "",
+    row = {"bai": key.upper(), "thuat_toan": sol.method, "nhom": (m.group(1) + m.group(2)).upper() if m else "",
            "so_khach": len(inst.customers), "so_xe": res["vehicles"], "quang_duong": res["distance"],
            "kha_thi": "Có" if res["feasible"] else "Không", "thoi_gian_s": round(elapsed, 1),
            "bks_so_xe": bks[0] if bks else "", "bks_quang_duong": bks[1] if bks else "",
            "chenh_xe": res["vehicles"] - bks[0] if bks else "",
-           "chenh_qd_%": round(100 * (res["distance"] - bks[1]) / bks[1], 2) if bks else "",
+           "chenh_qd_%": round(100 * (res["distance"] - bks[1]) / bks[1], 2)
+           if bks and res["feasible"] and res["vehicles"] == bks[0] else "",
            "loi": "; ".join(res["errors"][:3])}
     return row
 

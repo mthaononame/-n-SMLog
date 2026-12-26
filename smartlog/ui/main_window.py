@@ -26,7 +26,7 @@ from .. import validation as valmod
 from ..advice import issue_advice
 from ..config import OSRM_URL
 from ..baseline import solve_first_fit
-from ..evaluate import kpis, verify, vn
+from ..evaluate import kpis, plan_rank, verify, vn
 from ..export import export_all, kpi_df
 from ..mapview import build_map
 from ..models import DataLoadError, Dataset, load_dataset
@@ -465,7 +465,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
             k = kpis(ds, best)
             s2 = (f"Đã lập{(' lúc ' + self.planned_at) if self.planned_at else ''}: cần {k['so_xe']} xe, "
                   f"{vnum(k['tong_km'])} km, giao {k['don_da_giao']}/{k['so_don']} đơn"
-                  + (", tất cả đúng giờ." if k["don_tre"] == 0 else f", {k['don_tre']} đơn trễ.")
+                  + f", {k['don_da_giao'] - k['don_tre']} đơn đúng giờ."
                   + (f" {k['don_chua_phuc_vu']} đơn chưa xếp được, xem lý do trong kế hoạch."
                      if k["don_chua_phuc_vu"] else ""))
         if self.matrix is None and getattr(self, "matrix_error", ""):
@@ -500,11 +500,10 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.lbl_notes.setVisible(bool(ds.notes))
 
     def _best_solution(self) -> Optional[Solution]:
-        """Kế hoạch dùng ở chế độ cơ bản: ưu tiên giao được nhiều đơn nhất, rồi chi phí thấp nhất."""
+        """Ưu tiên phương án đạt kiểm tra, sau đó xét số đơn và chi phí."""
         if not self.solutions or self.ds is None:
             return None
-        return min(self.solutions.values(), key=lambda s: (len(s.unassigned), kpis(self.ds, s)["don_tre"],
-                                                           kpis(self.ds, s)["tong_chi_phi"]))
+        return min(self.solutions.values(), key=lambda s: plan_rank(self.ds, s))
 
     def _apply_mode(self, advanced: bool, first: bool = False):
         self.settings.setValue("advanced", bool(advanced))
@@ -1069,7 +1068,7 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         if best is not None:
             k = kpis(self.ds, best)
             self.toast(f"Đã lập kế hoạch: cần {k['so_xe']} xe, giao {k['don_da_giao']}/{k['so_don']} đơn"
-                       + (", tất cả đúng giờ." if k["don_tre"] == 0 else f", {k['don_tre']} đơn trễ."),
+                       + f", {k['don_da_giao'] - k['don_tre']} đơn đúng giờ.",
                        "ok" if not best.unassigned and k["don_tre"] == 0 else "warn")
 
     # =========================================================================================== trang 8: thống kê
@@ -1200,7 +1199,8 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self._bench_end()
         self.bench_df = df
         show = pretty(df).copy()
-        for col, nd in (("Quãng đường (km)", 1), ("Tỉ lệ phục vụ (%)", 1), ("Đúng hạn (%)", 1),
+        for col, nd in (("Quãng đường (km)", 1), ("Tỉ lệ phục vụ (%)", 1),
+                        ("Đúng hạn trên đơn đã phân (%)", 1), ("Đúng hạn trên tổng đơn (%)", 1),
                         ("Sử dụng tải (%)", 1), ("Sử dụng thể tích (%)", 1), ("Thời gian giải (s)", 1)):
             show[col] = [vnum(x, nd) for x in show[col]]
         show["Tổng chi phí (VND)"] = [vnum(x, 0) for x in show["Tổng chi phí (VND)"]]
@@ -1213,19 +1213,13 @@ class MainWindow(ResultsMapMixin, QMainWindow):
         self.m_bench.set_df(show.drop(columns=drop))
         fit_columns(self.tbl_bench, 220)
         ok = int((df["kiem_tra"] == "Đạt").sum())
-        orr = df[~df["phuong_phap"].str.startswith("First-Fit")]
-        ff = df[df["phuong_phap"].str.startswith("First-Fit")].set_index("bo_du_lieu")
-        saving = [(1 - r.tong_km / ff.loc[r.bo_du_lieu, "tong_km"]) * 100 for r in orr.itertuples()
-                  if r.bo_du_lieu in ff.index and ff.loc[r.bo_du_lieu, "tong_km"]]
         msg = f"Xong {df['bo_du_lieu'].nunique()} bộ dữ liệu: {ok}/{len(df)} kết quả đạt mọi điều kiện."
         if getattr(self, "_bench_road", "saved") == "osrm" and "he_so_duong_vong" in df:
             hs = df.drop_duplicates("bo_du_lieu")
             msg += (f" Đường thực: hệ số đường vòng {vnum(hs['he_so_duong_vong'].min(), 2)}–"
                     f"{vnum(hs['he_so_duong_vong'].max(), 2)}, tốc độ trung bình {vnum(hs['toc_do_tb_kmh'].min(), 0)}–"
                     f"{vnum(hs['toc_do_tb_kmh'].max(), 0)} km/h (báo cáo giả định 1,35 và 25 km/h).")
-        if saving:
-            msg += (f" ILS đi ít hơn First-Fit từ {vnum(min(saving), 0)}% đến {vnum(max(saving), 0)}% quãng "
-                    "đường.")
+        msg += " So sánh chi phí và km khi các phương án cùng đạt kiểm tra và phục vụ cùng tập đơn."
         self.lbl_bench.setText(msg)
         repolish(self.lbl_bench, "ok")
         self.toast("Đã chạy xong thực nghiệm.")

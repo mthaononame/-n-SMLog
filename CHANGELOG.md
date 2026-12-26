@@ -4,6 +4,16 @@ Ghi theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số p
 [Semantic Versioning](https://semver.org/lang/vi/).
 
 ## [Chưa phát hành]
+### Đánh giá hiệu suất
+- Bổ sung tỷ lệ đúng hạn trên toàn bộ nhu cầu, ưu tiên kế hoạch đạt kiểm tra và phân biệt chi phí với mức phục vụ.
+- Thêm công cụ đánh giá ngoại tuyến, dữ liệu 54 lượt lập tuyến, 45 kịch bản và 12 bài Solomon.
+- Ghi tên bộ giải thực tế, chỉ tính độ lệch quãng đường Solomon khi đạt đúng số xe tham chiếu và phương án khả thi.
+### Đối soát nghiệp vụ
+- Bổ sung các trang Phan_tich, Quy_tac và Tu_dien trong tệp kết quả Excel. Giữ định dạng CSV dùng cho TV5.
+- Kiểm tra cùng một xe theo tải, thể tích và giờ. Tách nhu cầu bắt buộc theo kho khỏi đơn linh hoạt.
+- Phát hiện đơn chưa giao lặp, xe lặp, phí cố định sai, thiếu thời gian dỡ, xuất phát sớm và tuyến thiếu điểm.
+- Thêm 10 kiểm thử nghiệp vụ, hỗ trợ đường dẫn Unicode trong kiểm thử Qt và cấu hình CI kèm đóng gói mã nguồn.
+
 ### Thay đổi
 - Bộ giải chính chuyển từ OR-Tools sang ILS (`smartlog/ils.py`, thư viện PyVRP); OR-Tools là bộ giải dự phòng và đối chứng.
   Căn cứ: `docs/SO_SANH_THUAT_TOAN.md`, `docs/adr/0005-ils-pyvrp.md`.

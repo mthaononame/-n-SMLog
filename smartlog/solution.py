@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from .knowledge import candidate_vehicles, direct_trip_fits
 from .matrix import Matrix
 from .models import Dataset, Order, Vehicle, fmt_hhmm, fmt_num
 
@@ -147,7 +148,7 @@ def diagnose(ds: Dataset, mx: Matrix, o: Order, used_kg: Optional[Dict[str, floa
         return "Dữ liệu: đơn không khai báo kho phục vụ"
     if not valid:
         return f"Dữ liệu: kho phục vụ {';'.join(unknown)} không tồn tại trong depots.csv"
-    cands = [v for v in ds.vehicles if v.depot in valid]
+    cands, fits = candidate_vehicles(ds, o)
     if not cands:
         return f"Không có xe nào thuộc kho phục vụ {';'.join(valid)}"
     mk = max(v.cap_kg for v in cands)
@@ -156,20 +157,18 @@ def diagnose(ds: Dataset, mx: Matrix, o: Order, used_kg: Optional[Dict[str, floa
         return f"Thiếu tải trọng: đơn {fmt_num(o.kg)} kg > tải trọng lớn nhất {fmt_num(mk)} kg của xe hợp lệ"
     if o.m3 > mm:
         return f"Thiếu thể tích: đơn {fmt_num(o.m3)} m³ > thể tích lớn nhất {fmt_num(mm)} m³ của xe hợp lệ"
+    if not fits:
+        return "Không có xe đồng thời đủ tải trọng và thể tích cho đơn này"
     if o.tw_start + o.service > o.tw_end:
         return f"Khung giờ {o.window_text} ngắn hơn thời gian dỡ {o.service} phút"
-    time_ok = False
-    for v in cands:
-        arrive = v.shift_start + mx.minutes(v.depot, o.id)
-        finish = max(arrive, o.tw_start) + o.service
-        if finish <= o.tw_end and finish + mx.minutes(o.id, v.depot) <= v.shift_end:
-            time_ok = True
-            break
-    if not time_ok:
+    if not any(direct_trip_fits(mx, v, o) for v in fits):
         return "Không kịp khung giờ hoặc giờ hết ca ngay cả khi xe đi thẳng từ kho"
     # còn lại: thiếu năng lực khi kết hợp với các đơn khác
-    tot_kg = sum(x.kg for x in ds.orders if set(x.allowed) & set(valid))
-    tot_m3 = sum(x.m3 for x in ds.orders if set(x.allowed) & set(valid))
+    # Chỉ cộng nhu cầu bắt buộc của nhóm kho này. Đơn linh hoạt có thể chuyển sang kho khác.
+    group = set(valid)
+    required = [x for x in ds.orders if x.allowed and set(x.allowed) <= group]
+    tot_kg = sum(x.kg for x in required)
+    tot_m3 = sum(x.m3 for x in required)
     cap_kg = sum(v.cap_kg for v in cands)
     cap_m3 = sum(v.cap_m3 for v in cands)
     parts = []
@@ -178,7 +177,7 @@ def diagnose(ds: Dataset, mx: Matrix, o: Order, used_kg: Optional[Dict[str, floa
     if tot_m3 > cap_m3:
         parts.append(f"tổng thể tích {fmt_num(tot_m3, 2)} m³ > tổng thể tích {fmt_num(cap_m3, 0)} m³")
     if parts:
-        return "Thiếu năng lực đội xe: " + "; ".join(parts)
+        return "Thiếu năng lực đội xe trong nhóm kho " + ", ".join(valid) + ": " + "; ".join(parts)
     return "Không xếp được cùng các đơn khác trong tải trọng, thể tích và khung giờ còn lại"
 
 

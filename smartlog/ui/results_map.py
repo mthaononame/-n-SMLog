@@ -176,7 +176,7 @@ class ResultsMapMixin:
         top.addWidget(be)
         lay.addLayout(top)
 
-        self.res_cards = StatStrip([("xe", "Số xe cần dùng"), ("served", "Đơn được giao"), ("ontime", "Giao đúng giờ"),
+        self.res_cards = StatStrip([("xe", "Số xe cần dùng"), ("served", "Đơn được giao"), ("ontime", "Đúng giờ / đã phân"),
                                     ("km", "Tổng quãng đường"), ("cost", "Chi phí ước tính"),
                                     ("check", "Kế hoạch hợp lệ")])
         self.res_cards["check"].setToolTip("Kế hoạch được kiểm tra lại độc lập với dữ liệu gốc: không giao trùng, "
@@ -377,9 +377,9 @@ class ResultsMapMixin:
         rc["served"].set(f"{k['don_da_giao']} / {k['so_don']}",
                          "đủ tất cả đơn" if k["don_chua_phuc_vu"] == 0 else f"{k['don_chua_phuc_vu']} đơn chưa giao được",
                          None if k["don_chua_phuc_vu"] == 0 else "warn")
-        rc["ontime"].set(f"{_n(k['ty_le_dung_han'], 0)}%",
-                         "không đơn nào trễ" if k["don_tre"] == 0 else f"{k['don_tre']} đơn dự kiến trễ",
-                         None if k["don_tre"] == 0 else "warn")
+        rc["ontime"].set(f"{_n(k['ty_le_dung_han'], 0)}%" if k["don_da_giao"] else "—",
+                         f"{_n(k['ty_le_dung_han_toan_bo'], 1)}% trên tổng đơn",
+                         "warn" if k["don_tre"] or k["don_chua_phuc_vu"] else None)
         rc["km"].set(f"{_n(k['tong_km'])} km",
                      "ước tính đường chim bay" if self.matrix and self.matrix.is_estimate else "theo đường thực (OSRM)")
         rc["cost"].set(f"{_n(k['tong_chi_phi'] / 1e6, 2)} tr",

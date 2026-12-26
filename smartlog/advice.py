@@ -10,6 +10,7 @@ DEFAULT_ISSUE = "Xem nội dung lỗi, sửa ô tương ứng trong tệp rồi 
 
 # So theo phần đầu của lý do do solution.diagnose, solver.solve_ortools và baseline.solve_first_fit sinh ra.
 REASON_ADVICE = [
+    ("Không có xe đồng thời", "Chọn một xe đáp ứng cả kg và m³ tại kho được phép, hoặc thỏa thuận tách lô."),
     ("Dữ liệu:", "Sửa cột Kho được giao của đơn này trong tệp đơn hàng."),
     ("Dữ liệu có giá trị không phải số", "Sửa các ô không phải số của những đơn, xe được nêu trong lý do."),
     ("Không có xe nào thuộc kho", "Thêm xe cho kho này, hoặc cho phép kho khác giao đơn."),
@@ -21,7 +22,7 @@ REASON_ADVICE = [
     ("Không kịp khung giờ", "Nới giờ nhận hàng, cho xe xuất phát sớm hơn, hoặc giao từ kho gần hơn."),
     ("Thiếu năng lực đội xe", "Thêm xe, hoặc dời bớt đơn sang ngày khác."),
     ("Không xếp được", "Thêm xe, hoặc nới giờ nhận hàng của đơn này."),
-    ("First-Fit:", "Dùng phương án OR-Tools để xếp lại các đơn, hoặc thêm xe."),
+    ("First-Fit:", "Dùng phương án ILS để xếp lại các đơn, hoặc thêm xe."),
 ]
 
 ISSUE_ADVICE = {
