@@ -66,7 +66,8 @@ Kế hoạch phải thỏa các ràng buộc cứng:
 - dỡ hàng xong trong khung giờ của khách;
 - xe về kho trước giờ hết ca.
 
-Đơn chỉ bị bỏ khi thật sự không còn cách giao, và luôn kèm lý do.
+Bộ giải ưu tiên phục vụ nhiều đơn. Với mỗi đơn chưa phân, ứng dụng nêu lý do để điều phối viên kiểm tra.
+Khi hết thời gian tìm kiếm, vẫn có thể tồn tại phương án khác phục vụ được đơn đó.
 
 ## 3. Tính năng chính (Main features)
 
@@ -152,6 +153,7 @@ SmartLogisticsApp/
 ### Yêu cầu
 
 - Windows 10/11 64-bit, **Python 3.10–3.14 (64-bit)** (khi cài, đánh dấu *Add python.exe to PATH*).
+- Dùng Python 3.11–3.14 để chạy ILS và tái lập thí nghiệm. Trên Python 3.10 ứng dụng dùng OR-Tools.
 - Internet ở lần chạy đầu (cài thư viện) và khi mở bộ dữ liệu mới hoặc vừa sửa tọa độ (lấy quãng đường OSRM). Các lần sau
   mở app và lập kế hoạch không cần mạng; bản đồ nền thì cần.
 
@@ -170,7 +172,7 @@ run.bat
 xử lý trường hợp này. Nếu ứng dụng không mở, chạy `run_debug.bat` để xem thông báo lỗi.
 
 Chạy bằng VS Code: mở `SmartLogisticsApp.code-workspace`, bấm **F5**.
-Đóng gói cho máy không cài Python: `build_exe.bat` → `dist\SmartLogisticsApp\SmartLogisticsApp.exe`.
+Chạy `build_exe.bat` để đóng gói bằng PyInstaller. Khi chuyển sang máy khác, sao chép cả thư mục `dist\SmartLogisticsApp` rồi mở `SmartLogisticsApp.exe`.
 
 ### Sử dụng nhanh
 

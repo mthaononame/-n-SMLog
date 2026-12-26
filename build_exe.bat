@@ -9,7 +9,7 @@ if errorlevel 1 (
 )
 set /p VPY=<tools\venv_python.txt
 "%VPY%" -m pip install pyinstaller
-"%VPY%" -m PyInstaller --noconfirm --clean --windowed --name SmartLogisticsApp --icon assets\app.ico --paths smartlog\vendor --hidden-import validate_data --hidden-import travel_lookup --hidden-import travel_common --hidden-import build_travel_matrix --hidden-import kiem_tra_ket_qua --collect-all ortools --collect-data folium --collect-data branca --collect-data xyzservices main.py
+"%VPY%" -m PyInstaller --noconfirm --clean --windowed --name SmartLogisticsApp --icon assets\app.ico --collect-all pyvrp --paths smartlog\vendor --hidden-import validate_data --hidden-import travel_lookup --hidden-import travel_common --hidden-import build_travel_matrix --hidden-import kiem_tra_ket_qua --collect-all ortools --collect-data folium --collect-data branca --collect-data xyzservices main.py
 if errorlevel 1 (
     echo Dong goi that bai.
     pause

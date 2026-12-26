@@ -11,10 +11,10 @@ Mức: **Đạt**, **Một phần** (đạt ở phạm vi đồ án, cần thêm
 | Phù hợp chức năng | Đạt | TC01–TC10; kiểm tra độc lập 5 + 7 × số xe điều kiện; 45 kịch bản mở rộng | – |
 | Hiệu năng | Một phần | 100 đơn trong ≤ 120 s; thử tới 2.000 đơn; Solomon 100 khách trong 60 s | Từ 1.000 đơn nên giải lâu hơn 2 phút |
 | Tương thích | Một phần | CSV và Excel vào/ra; tệp kết quả đọc được bằng công cụ của TV5 | Chưa có API nối với ERP/TMS |
-| Khả dụng | Một phần | Giao diện tiếng Việt theo luồng 4 bước; thử nghiệm người dùng (docs/THU_NGHIEM_NGUOI_DUNG.md) | Chưa đánh giá trợ năng |
+| Khả dụng | Một phần | Giao diện tiếng Việt theo luồng 4 bước; kịch bản thử nghiệm người dùng (docs/THU_NGHIEM_NGUOI_DUNG.md) | Chưa thử với người dùng thực tế hoặc đánh giá trợ năng |
 | Tin cậy | Một phần | Chạy không cần mạng sau lần đầu; báo lỗi có hướng xử lý; nhật ký lỗi | Phụ thuộc máy chủ OSRM công cộng ở lần đầu |
-| Bảo mật | Một phần | Không gửi dữ liệu đơn hàng ra ngoài ngoài tọa độ cho OSRM | Không đăng nhập, phân quyền; Google API key lưu dạng chữ thường trong cài đặt Windows |
-| Bảo trì | Đạt | Tách module; 111 kiểm thử, độ phủ lõi 85%; CI; ruff; tài liệu kiến trúc và ADR | Giao diện chưa có kiểm thử tự động |
+| Bảo mật | Một phần | Ứng dụng gửi tọa độ cho OSRM để lấy quãng đường | Không đăng nhập, phân quyền; Google API key lưu dạng chữ thường trong cài đặt Windows |
+| Bảo trì | Đạt | Tách module; 121 bài pytest đạt trên Windows với Python 3.14.7, độ phủ lõi 85% (loại trừ ui và vendor), có CI và Ruff | 48 mục kiểm tra giao diện chạy riêng ngoài pytest |
 | Chuyển đổi | Một phần | Windows là chính; CI chạy cả Windows và Ubuntu; đóng gói PyInstaller | Chưa có bộ cài đặt ký số |
 
 ## 2. Kiểm chứng thuật toán bằng bộ chuẩn quốc tế
